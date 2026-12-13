@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
-import { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Attribution } from '@/components/attribution'
 import { CrowdBar } from '@/components/crowd-bar'
@@ -43,12 +43,18 @@ export function HomeScreen() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; tone: 'muted' | 'danger' } | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [pickedHorizon, setPickedHorizon] = useState(false)
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
   const todays = (calls.data?.calls ?? []).filter((c) => c.promptId === promptId)
   const dailyDone = todays.some((c) => c.horizon === '24h')
   const lightningLeft = LIGHTNING_PER_DAY - todays.filter((c) => c.horizon === '5m').length
   const active = todays.find((c) => c.id === activeId) ?? todays[0]
   const blocked = horizon === '24h' ? dailyDone : lightningLeft <= 0
+  // Once today's daily call is made, open on Lightning (unless the player picked a tab).
+  useEffect(() => {
+    if (dailyDone && !pickedHorizon && lightningLeft > 0) setHorizon('5m')
+  }, [dailyDone, pickedHorizon, lightningLeft])
 
   async function onCall(side: 'UP' | 'DOWN', confidence: number) {
     if (busy) return
@@ -58,6 +64,7 @@ export function HomeScreen() {
       const view = await makeCall(horizon, side, confidence)
       setActiveId(view.id)
       setMessage(null)
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)
     } catch (e) {
       setMessage(
         e instanceof CallCancelled
@@ -89,7 +96,7 @@ export function HomeScreen() {
 
   const { prompt, card, attribution } = today.data
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView ref={scrollRef} contentContainerStyle={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.brand}>BeCall</Text>
         {profile ? (
@@ -114,12 +121,15 @@ export function HomeScreen() {
             {(card.change24h ?? 0) >= 0 ? '▲' : '▼'} {formatPct(card.change24h)} 24h
           </Text>
         </View>
-        {card.chart48h ? <PriceChart points={card.chart48h} /> : null}
+        {card.chart48h ? <PriceChart points={card.chart48h} height={96} /> : null}
         <Text style={styles.caption}>Last 48 hours</Text>
         <View style={styles.stats}>
           <Stat label="Liquidity" value={formatUsdCompact(card.liquidityUsd)} />
           <Stat label="Volume 24h" value={formatUsdCompact(card.volume24hUsd)} />
-          <Stat label="Top 10 hold" value={card.top10HolderPct === null ? '–' : `${card.top10HolderPct.toFixed(1)}%`} />
+          <Stat
+            label="Top 10 holders"
+            value={card.top10HolderPct === null ? '–' : `${card.top10HolderPct.toFixed(1)}%`}
+          />
         </View>
         <Attribution {...attribution} />
       </View>
@@ -127,13 +137,19 @@ export function HomeScreen() {
       <View style={styles.toggle}>
         <ToggleButton
           active={horizon === '24h'}
-          onPress={() => setHorizon('24h')}
+          onPress={() => {
+            setPickedHorizon(true)
+            setHorizon('24h')
+          }}
           title={dailyDone ? 'Daily · done ✓' : 'Daily · 24h'}
         />
         <ToggleButton
           active={horizon === '5m'}
-          onPress={() => setHorizon('5m')}
-          title={`Lightning · 5m (${Math.max(lightningLeft, 0)} left)`}
+          onPress={() => {
+            setPickedHorizon(true)
+            setHorizon('5m')
+          }}
+          title={lightningLeft > 0 ? `Lightning · 5m (${lightningLeft} left)` : 'Lightning · done ✓'}
         />
       </View>
 
@@ -168,10 +184,6 @@ export function HomeScreen() {
       {message ? <Text style={message.tone === 'danger' ? styles.danger : styles.muted}>{message.text}</Text> : null}
 
       {active ? <ActiveCall key={active.id} initial={active} symbol={prompt.symbol} token={token!} /> : null}
-      <RecentCalls
-        calls={(calls.data?.calls ?? []).filter((c) => c.settledAt && c.id !== active?.id).slice(0, 5)}
-        symbol={prompt.symbol}
-      />
     </ScrollView>
   )
 }
@@ -219,16 +231,16 @@ function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: str
           {c.onTime ? ' · on time +25%' : ''}
         </Text>
       )}
-      <CrowdBar up={c.crowd.up} down={c.crowd.down} />
+      {!settled ? <CrowdBar up={c.crowd.up} down={c.crowd.down} /> : null}
       {!settled ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {opp?.bot ? <GeckoIcon size={28} /> : null}
           <Text style={[styles.text, { flex: 1 }]}>
             {opp
               ? opp.bot
-                ? `Matched against ${oppName} (bot), calling ${sideLabel(opp.side)}`
-                : `Matched against ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''}, calling ${sideLabel(opp.side)}`
-              : 'Looking for someone on the other side…'}
+                ? `vs ${oppName} (bot) · ${sideLabel(opp.side)}`
+                : `vs ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''} · ${sideLabel(opp.side)}`
+              : 'Finding an opponent…'}
           </Text>
         </View>
       ) : null}
@@ -264,53 +276,26 @@ function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppN
   )
 }
 
-function RecentCalls({ calls, symbol }: { calls: CallView[]; symbol: string }) {
-  if (!calls.length) return null
-  return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>Recent results</Text>
-      {calls.map((c) => (
-        <View key={c.id} style={styles.recentRow}>
-          <Text style={[styles.text, { color: sideColor(c.side), width: 90 }]}>
-            {sideLabel(c.side)} {c.confidence}x
-          </Text>
-          <Text style={[styles.muted, { flex: 1 }]}>
-            {c.horizon === '24h' ? 'Daily' : 'Lightning'} · ${c.symbol ?? symbol}
-          </Text>
-          <Text
-            style={[
-              styles.text,
-              { color: c.result === 'WIN' ? theme.accent : c.result === 'LOSS' ? theme.danger : theme.muted },
-            ]}
-          >
-            {c.result === 'PUSH' ? 'push' : `${(c.expDelta ?? 0) > 0 ? '+' : ''}${c.expDelta} EXP`}
-          </Text>
-        </View>
-      ))}
-    </View>
-  )
-}
-
 function RecordLine({ c }: { c: CallView }) {
   const label =
     c.record === 'signed_by_you'
-      ? `Signed by you${c.memoVerified ? ' · verified on-chain' : ' · confirming…'}`
+      ? c.memoVerified
+        ? 'Signed by you · on-chain'
+        : 'Signed by you · confirming…'
       : c.record === 'signed_offchain'
-        ? 'Signed by you (off-chain message)'
+        ? 'Signed by you (off-chain)'
         : c.record === 'anchored_by_becall'
-          ? 'Anchored by BeCall on devnet'
+          ? 'Recorded on devnet'
           : c.record === 'anchoring'
-            ? 'Anchoring on devnet…'
-            : 'Not anchored'
-  return (
-    <View style={{ gap: 2 }}>
-      <Text style={styles.muted}>{label}</Text>
-      {c.explorerUrl ? (
-        <Pressable onPress={() => void Linking.openURL(c.explorerUrl!)}>
-          <Text style={styles.link}>View memo in Solana Explorer ↗</Text>
-        </Pressable>
-      ) : null}
-    </View>
+            ? 'Recording on devnet…'
+            : null
+  if (!label) return null
+  return c.explorerUrl ? (
+    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(c.explorerUrl!)}>
+      <Text style={styles.link}>{label} ↗</Text>
+    </Pressable>
+  ) : (
+    <Text style={styles.muted}>{label}</Text>
   )
 }
 

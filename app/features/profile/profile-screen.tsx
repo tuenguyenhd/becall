@@ -62,12 +62,18 @@ export function ProfileScreen() {
       </View>
 
       <View style={styles.grid}>
-        <Stat label="Day streak" value={`🔥 ${p.streak}`} />
-        <Stat label="Win streak" value={`${p.winStreak}`} />
-        <Stat label="Accuracy" value={r.accuracy === null ? '–' : `${Math.round(r.accuracy * 100)}%`} />
-        <Stat label="Record" value={`${r.wins}W ${r.losses}L ${r.pushes}P`} />
         <Stat
-          label="Against the crowd"
+          label="Day streak"
+          value={`🔥 ${p.streak}`}
+          sub={p.winStreak ? `${p.winStreak} win${p.winStreak === 1 ? '' : 's'} in a row` : undefined}
+        />
+        <Stat
+          label="Accuracy"
+          value={r.accuracy === null ? '–' : `${Math.round(r.accuracy * 100)}%`}
+          sub={r.wins + r.losses ? `${r.wins} won · ${r.losses} lost` : undefined}
+        />
+        <Stat
+          label="Beat the crowd"
           value={r.againstCrowdCalls ? `${r.againstCrowdWins}/${r.againstCrowdCalls}` : '–'}
         />
       </View>
@@ -120,11 +126,12 @@ export function ProfileScreen() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.muted}>{label}</Text>
+      {sub ? <Text style={styles.sub}>{sub}</Text> : null}
     </View>
   )
 }
@@ -170,4 +177,5 @@ const styles = StyleSheet.create({
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   text: { color: theme.text, fontSize: 15 },
   muted: { color: theme.muted, fontSize: 13 },
+  sub: { color: theme.muted, fontSize: 11, marginTop: 2 },
 })
