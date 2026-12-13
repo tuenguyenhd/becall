@@ -48,7 +48,8 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "reactCompiler": true,

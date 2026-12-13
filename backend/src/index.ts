@@ -35,6 +35,20 @@ app.get('/', (c) => c.text('BeCall API'))
 // The wallet identity URI is this Worker's https URL. TODO(M6): serve the BeCall icon here.
 app.get('/favicon.ico', (c) => c.body(null, 204))
 
+// Digital Asset Links: ties this https identity URI to the Android app, so wallets can verify it.
+const ANDROID_CERTS = [
+  '15:69:FB:0F:98:B1:9E:3F:07:1C:76:26:6E:83:CF:3A:8C:54:79:58:7C:A4:CC:CF:DB:36:FC:BA:A0:D5:C7:E1', // release key (~/.config/becall/becall-release.jks)
+  'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C', // debug key (development builds)
+]
+app.get('/.well-known/assetlinks.json', (c) =>
+  c.json([
+    {
+      relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
+      target: { namespace: 'android_app', package_name: 'com.becall.app', sha256_cert_fingerprints: ANDROID_CERTS },
+    },
+  ]),
+)
+
 app.get('/health', async (c) => {
   const env = c.env
   const db = await env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>()
