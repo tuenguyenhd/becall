@@ -44,6 +44,7 @@ export type Opponent =
 export interface CallView {
   id: string
   promptId: string
+  symbol: string | null
   horizon: Horizon
   side: Side
   confidence: number

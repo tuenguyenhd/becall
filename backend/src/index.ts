@@ -12,6 +12,7 @@ import { createSession, readSession } from './session'
 import { applySeekerStatus, checkSeeker } from './seeker'
 import { faucetBalance, topUp } from './faucet'
 import { getProfile, upsertUser } from './users'
+import { dropStalePrepared, settleDue } from './settle'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -164,7 +165,12 @@ app.get('/v1/calls', async (c) => {
 })
 
 app.get('/v1/calls/:id', async (c) => {
-  const call = await getCallRow(c.env, c.req.param('id'))
+  let call = await getCallRow(c.env, c.req.param('id'))
+  // Settle on read when due, so the result shows within seconds instead of waiting for the cron.
+  if (call && call.wallet === c.get('wallet') && call.committed && !call.settled_at && call.settle_at <= nowSec()) {
+    await settleDue(c.env, [call.id])
+    call = await getCallRow(c.env, call.id)
+  }
   if (!call || call.wallet !== c.get('wallet') || !call.committed) return c.json({ error: 'not_found' }, 404)
   return c.json(await describeCall(c.env, call))
 })
@@ -202,6 +208,8 @@ export default {
         Promise.all([
           logCron(env, 'minute'),
           botFillAndRecheck(env),
+          settleDue(env).then((n) => (n ? logCron(env, 'settle') : undefined)),
+          dropStalePrepared(env),
           env.DB.prepare('DELETE FROM cache WHERE expires_at < ?').bind(nowSec()).run(),
         ]),
       )

@@ -142,6 +142,23 @@ export async function poolChart(env: Env, pool: string, hours = 48) {
   return res.data.attributes.ohlcv_list.map(([t, , , , c]) => [t, c] as [number, number]).sort((x, y) => x[0] - y[0])
 }
 
+/**
+ * Price of a pool's base token at unix time `t`: the close of the last 1-minute candle starting at or
+ * before `t`. Used for calls settled late (after an outage), so they are scored at their own settle time.
+ * Returns null when the pool had no trade in the 30 minutes before `t`.
+ */
+export async function poolPriceAt(env: Env, pool: string, t: number): Promise<number | null> {
+  const res = await get<OhlcvResponse>(
+    env,
+    `/networks/solana/pools/${pool}/ohlcv/minute?aggregate=1&before_timestamp=${t + 60}&limit=30&currency=usd&token=base`,
+    0,
+  )
+  const candle = res.data.attributes.ohlcv_list
+    .filter(([ts]) => ts <= t && ts > t - 1800)
+    .sort((a, b) => b[0] - a[0])[0]
+  return candle ? candle[4] : null
+}
+
 export const num = (v: string | number | null | undefined): number | null => {
   if (v === null || v === undefined) return null
   const n = typeof v === 'number' ? v : Number(v)

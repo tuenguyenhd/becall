@@ -1,0 +1,138 @@
+// Settlement: price at call time + horizon decides each call; EXP, streaks and duel bonus follow.
+import { CallRow, crowdShare, PREPARE_TTL } from './calls'
+import * as cg from './coingecko'
+import { Env, nowSec } from './env'
+import type { Horizon } from './memo'
+
+export const PUSH_THRESHOLD = 0.0005 // moves under 0.05% are a push
+export const MULTIPLIER: Record<Horizon | '3m', number> = { '24h': 1, '4h': 0.6, '1h': 0.4, '5m': 0.2, '3m': 0.2 }
+export const DUEL_BONUS = 50
+export const ON_TIME_BONUS = 1.25
+/** If no price can be read this long after settle_at, the call is voided as a push. */
+export const VOID_AFTER = 3600
+/** Calls settled later than this after settle_at use the historical price at settle_at. */
+export const LATE_AFTER = 120
+
+export type Result = 'WIN' | 'LOSS' | 'PUSH'
+
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/**
+ * Pure scoring, exactly as plan section 6:
+ *  win:  round(100 x confidence x clamp(0.5 / share, 0.6, 3.0)) x 1.25 if on time x type multiplier
+ *        + duel bonus (50 x type multiplier) when matched, since the opponent is on the other side
+ *  loss: -40 x confidence x type multiplier
+ *  push: 0
+ */
+export function computeOutcome(a: {
+  side: 'UP' | 'DOWN'
+  confidence: number
+  horizon: Horizon | '3m'
+  onTime: boolean
+  matched: boolean
+  p0: number
+  p1: number
+  sameSide: number
+  all: number
+}): { result: Result; expDelta: number; share: number; move: number } {
+  const move = (a.p1 - a.p0) / a.p0
+  const share = crowdShare(a.sameSide, a.all)
+  if (!Number.isFinite(move) || Math.abs(move) < PUSH_THRESHOLD) return { result: 'PUSH', expDelta: 0, share, move }
+  const right = a.side === 'UP' ? move > 0 : move < 0
+  const mult = MULTIPLIER[a.horizon]
+  if (!right) return { result: 'LOSS', expDelta: -Math.round(40 * a.confidence * mult), share, move }
+  let exp = Math.round(100 * a.confidence * clamp(0.5 / share, 0.6, 3.0))
+  if (a.onTime) exp *= ON_TIME_BONUS
+  exp *= mult
+  if (a.matched) exp += DUEL_BONUS * mult
+  return { result: 'WIN', expDelta: Math.round(exp), share, move }
+}
+
+type DueCall = CallRow & { token_address: string; pool_address: string | null }
+
+async function settleOne(env: Env, c: DueCall, p1: number | null) {
+  const now = nowSec()
+  if (p1 === null) {
+    if (now < c.settle_at + VOID_AFTER) return false
+    // No price for an hour: void the call rather than leave it open forever.
+    await env.DB.prepare(
+      "UPDATE calls SET result = 'PUSH', exp_delta = 0, settled_at = ? WHERE id = ? AND settled_at IS NULL",
+    )
+      .bind(now, c.id)
+      .run()
+    return true
+  }
+  const crowd = await env.DB.prepare(
+    `SELECT SUM(side = ?) AS same, COUNT(*) AS n FROM calls WHERE prompt_id = ? AND horizon = ? AND committed = 1`,
+  )
+    .bind(c.side, c.prompt_id, c.horizon)
+    .first<{ same: number | null; n: number }>()
+  const o = computeOutcome({
+    side: c.side,
+    confidence: c.confidence,
+    horizon: c.horizon,
+    onTime: c.on_time === 1,
+    matched: !!c.opponent_call_id || c.opponent_is_bot === 1,
+    p0: c.p0,
+    p1,
+    sameSide: crowd?.same ?? 0,
+    all: crowd?.n ?? 0,
+  })
+  const res = await env.DB.prepare(
+    `UPDATE calls SET p1 = ?, result = ?, exp_delta = ?, crowd_share = ?, settled_at = ?
+     WHERE id = ? AND settled_at IS NULL`,
+  )
+    .bind(p1, o.result, o.expDelta, o.share, now, c.id)
+    .run()
+  if (!res.meta.changes) return false // settled by a parallel run
+  const winStreak =
+    c.horizon !== '24h'
+      ? 'win_streak'
+      : o.result === 'WIN'
+        ? 'win_streak + 1'
+        : o.result === 'LOSS'
+          ? '0'
+          : 'win_streak'
+  await env.DB.prepare(`UPDATE users SET exp = MAX(0, exp + ?), win_streak = ${winStreak} WHERE wallet = ?`)
+    .bind(o.expDelta, c.wallet)
+    .run()
+  return true
+}
+
+/** Settles due calls (all, or only `ids`). One uncached price read per token. Returns how many settled. */
+export async function settleDue(env: Env, ids?: string[], limit = 40) {
+  const now = nowSec()
+  const filter = ids?.length ? `AND c.id IN (${ids.map(() => '?').join(',')})` : ''
+  const { results } = await env.DB.prepare(
+    `SELECT c.*, p.token_address, p.pool_address FROM calls c JOIN prompts p ON p.id = c.prompt_id
+     WHERE c.committed = 1 AND c.settled_at IS NULL AND c.settle_at <= ? ${filter}
+     ORDER BY c.settle_at ASC LIMIT ?`,
+  )
+    .bind(now, ...(ids ?? []), limit)
+    .all<DueCall>()
+  if (!results.length) return 0
+  const tokens = [...new Set(results.map((r) => r.token_address))]
+  const prices = new Map<string, number | null>()
+  await Promise.all(
+    tokens.map(async (t) =>
+      prices.set(t, await cg.tokenPrice(env, t, true).then((p) => p.price).catch(() => null)),
+    ),
+  )
+  let n = 0
+  for (const c of results) {
+    let p1 = prices.get(c.token_address) ?? null
+    if (now - c.settle_at > LATE_AFTER) {
+      // Late (cron outage or backlog): score at the price when the call was due, not now.
+      p1 = c.pool_address ? await cg.poolPriceAt(env, c.pool_address, c.settle_at).catch(() => null) : null
+    }
+    if (await settleOne(env, c, p1)) n++
+  }
+  return n
+}
+
+/** Prepared calls never committed are dropped after their window. */
+export async function dropStalePrepared(env: Env) {
+  await env.DB.prepare('DELETE FROM calls WHERE committed = 0 AND called_at < ?')
+    .bind(nowSec() - PREPARE_TTL - 60)
+    .run()
+}

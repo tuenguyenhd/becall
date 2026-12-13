@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -159,7 +160,11 @@ export function HomeScreen() {
       </Text>
       {message ? <Text style={message.tone === 'danger' ? styles.danger : styles.muted}>{message.text}</Text> : null}
 
-      {active ? <ActiveCall initial={active} symbol={prompt.symbol} token={token!} /> : null}
+      {active ? <ActiveCall key={active.id} initial={active} symbol={prompt.symbol} token={token!} /> : null}
+      <RecentCalls
+        calls={(calls.data?.calls ?? []).filter((c) => c.settledAt && c.id !== active?.id).slice(0, 5)}
+        symbol={prompt.symbol}
+      />
 
       <Pressable onPress={() => void signOut()} style={{ alignSelf: 'center', padding: 12 }}>
         <Text style={styles.muted}>Sign out {profile ? ellipsify(profile.wallet) : ''}</Text>
@@ -170,15 +175,31 @@ export function HomeScreen() {
 
 function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: string; token: string }) {
   const now = useNow()
-  // Poll while the anchor transaction is pending, then slowly until settlement.
+  const queryClient = useQueryClient()
+  // Poll fast while anchoring or once due (the backend settles on read), slowly otherwise.
   const q = useQuery({
     queryKey: ['call', initial.id],
     queryFn: () => getCall(token, initial.id),
     initialData: initial,
-    refetchInterval: (query) => (query.state.data?.settledAt ? false : query.state.data?.txSignature ? 15_000 : 3_000),
+    refetchInterval: (query) => {
+      const d = query.state.data
+      if (!d || d.settledAt) return false
+      if (d.settleAt <= Date.now() / 1000 || !d.txSignature) return 3_000
+      return 15_000
+    },
   })
   const c = q.data ?? initial
+  const settled = !!c.settledAt
+  useEffect(() => {
+    if (!settled) return
+    void Haptics.notificationAsync(
+      c.result === 'WIN' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+    )
+    void queryClient.invalidateQueries({ queryKey: ['me'] })
+    void queryClient.invalidateQueries({ queryKey: ['calls'] })
+  }, [settled, c.result, queryClient])
   const opp = c.opponent
+  const oppName = opp ? (opp.bot ? `🦎 ${opp.name}` : (opp.handle ?? ellipsify(opp.wallet))) : null
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>
@@ -187,19 +208,79 @@ function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: str
           {sideLabel(c.side)} {c.confidence}x
         </Text>
       </Text>
-      <Text style={styles.muted}>
-        ${symbol} at {formatPrice(c.p0)} · settles in {formatCountdown(c.settleAt - now)}
-        {c.onTime ? ' · on time +25%' : ''}
-      </Text>
+      {settled ? (
+        <ResultBlock c={c} symbol={symbol} oppName={oppName} />
+      ) : (
+        <Text style={styles.muted}>
+          ${symbol} at {formatPrice(c.p0)} · settles in {formatCountdown(c.settleAt - now)}
+          {c.onTime ? ' · on time +25%' : ''}
+        </Text>
+      )}
       <CrowdBar up={c.crowd.up} down={c.crowd.down} />
-      <Text style={styles.text}>
-        {opp
-          ? opp.bot
-            ? `Matched against 🦎 ${opp.name} (bot), calling ${sideLabel(opp.side)}`
-            : `Matched against ${opp.handle ?? ellipsify(opp.wallet)} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''}, calling ${sideLabel(opp.side)}`
-          : 'Looking for someone on the other side…'}
-      </Text>
+      {!settled ? (
+        <Text style={styles.text}>
+          {opp
+            ? opp.bot
+              ? `Matched against ${oppName} (bot), calling ${sideLabel(opp.side)}`
+              : `Matched against ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''}, calling ${sideLabel(opp.side)}`
+            : 'Looking for someone on the other side…'}
+        </Text>
+      ) : null}
       <RecordLine c={c} />
+    </View>
+  )
+}
+
+function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppName: string | null }) {
+  const move = c.p1 !== null ? ((c.p1 - c.p0) / c.p0) * 100 : null
+  const exp = c.expDelta ?? 0
+  const headline =
+    c.result === 'WIN' ? '✅ You called it' : c.result === 'LOSS' ? '❌ Not this time' : '➖ Push: no real move'
+  const tone = c.result === 'WIN' ? theme.accent : c.result === 'LOSS' ? theme.danger : theme.muted
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.resultRow}>
+        <Text style={[styles.resultHeadline, { color: tone }]}>{headline}</Text>
+        <Text style={[styles.resultExp, { color: tone }]}>
+          {exp > 0 ? '+' : ''}
+          {exp} EXP
+        </Text>
+      </View>
+      <Text style={styles.text}>
+        ${symbol} {formatPrice(c.p0)} → {c.p1 !== null ? formatPrice(c.p1) : '–'} ({formatPct(move, 2)})
+      </Text>
+      {oppName && c.result !== 'PUSH' ? (
+        <Text style={styles.muted}>
+          {c.result === 'WIN' ? `You beat ${oppName} (+duel bonus)` : `${oppName} wins this one`}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+function RecentCalls({ calls, symbol }: { calls: CallView[]; symbol: string }) {
+  if (!calls.length) return null
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Recent results</Text>
+      {calls.map((c) => (
+        <View key={c.id} style={styles.recentRow}>
+          <Text style={[styles.text, { color: sideColor(c.side), width: 90 }]}>
+            {sideLabel(c.side)} {c.confidence}x
+          </Text>
+          <Text style={[styles.muted, { flex: 1 }]}>
+            {c.horizon === '24h' ? 'Daily' : 'Lightning'} · ${c.symbol ?? symbol}
+          </Text>
+          <Text
+            style={[
+              styles.text,
+              { color: c.result === 'WIN' ? theme.accent : c.result === 'LOSS' ? theme.danger : theme.muted },
+            ]}
+          >
+            {c.result === 'PUSH' ? 'push' : `${(c.expDelta ?? 0) > 0 ? '+' : ''}${c.expDelta} EXP`}
+          </Text>
+        </View>
+      ))}
     </View>
   )
 }
@@ -288,4 +369,8 @@ const styles = StyleSheet.create({
   caption: { color: theme.muted, fontSize: 12, textAlign: 'center' },
   danger: { color: theme.danger, fontSize: 13, textAlign: 'center' },
   link: { color: theme.up, fontSize: 13, textDecorationLine: 'underline' },
+  resultRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  resultHeadline: { fontSize: 20, fontWeight: '800' },
+  resultExp: { fontSize: 22, fontWeight: '900' },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 })
