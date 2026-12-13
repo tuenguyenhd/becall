@@ -1,6 +1,7 @@
 export function formatPrice(p: number) {
   if (p >= 1) return `$${p.toLocaleString('en-US', { maximumFractionDigits: 4 })}`
-  return `$${Number(p.toPrecision(4)).toString()}`
+  // Keep 4 significant digits including trailing zeros ($0.01200, not $0.012).
+  return p >= 1e-6 ? `$${p.toPrecision(4)}` : `$${p.toExponential(3)}`
 }
 
 export function formatUsdCompact(v: number | null | undefined) {
