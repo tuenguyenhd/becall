@@ -13,6 +13,8 @@ import { applySeekerStatus, checkSeeker } from './seeker'
 import { faucetBalance, topUp } from './faucet'
 import { getProfile, upsertUser } from './users'
 import { dropStalePrepared, settleDue } from './settle'
+import { answerRound, nextRounds, seedCoin, WarmupError } from './warmup'
+import { leaderboard } from './leaderboard'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -173,6 +175,37 @@ app.get('/v1/calls/:id', async (c) => {
   }
   if (!call || call.wallet !== c.get('wallet') || !call.committed) return c.json({ error: 'not_found' }, 404)
   return c.json(await describeCall(c.env, call))
+})
+
+// ---------- warm-up, leaderboard ----------
+
+app.get('/v1/warmup', async (c) => c.json(await nextRounds(c.env, c.get('wallet'))))
+
+app.post('/v1/warmup/answer', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { id?: unknown; side?: unknown }
+  try {
+    return c.json(await answerRound(c.env, c.get('wallet'), body.id, body.side))
+  } catch (e) {
+    if (e instanceof WarmupError) return c.json({ error: e.message }, e.message === 'not_found' ? 404 : 400)
+    throw e
+  }
+})
+
+app.get('/v1/leaderboard', async (c) => {
+  const q = c.req.query('scope')
+  const scope = q === 'week' || q === 'verified' ? q : 'all'
+  return c.json(await leaderboard(c.env, c.get('wallet'), scope))
+})
+
+// ---------- admin (one-off seeding; bearer ADMIN_TOKEN secret) ----------
+
+app.post('/admin/seed-warmups', async (c) => {
+  const token = c.env.ADMIN_TOKEN
+  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
+  const coin = c.req.query('coin') ?? ''
+  const symbol = c.req.query('symbol') ?? ''
+  if (!/^[a-z0-9-]+$/.test(coin) || !/^[A-Z0-9]{2,10}$/.test(symbol)) return c.json({ error: 'bad_request' }, 400)
+  return c.json(await seedCoin(c.env, coin, symbol, Number(c.req.query('want') ?? 5), Number(c.req.query('tries') ?? 10)))
 })
 
 app.get('/v1/prompt/today', async (c) => {

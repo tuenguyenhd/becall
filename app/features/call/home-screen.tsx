@@ -14,6 +14,7 @@ import { useSession } from '@/features/session/session-provider'
 import { formatCountdown, formatPct, formatPrice, formatUsdCompact } from '@/utils/format'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatError } from '@/utils/format-error'
+import { scheduleDailyMoment } from '@/utils/notifications'
 
 const LIGHTNING_PER_DAY = 5
 
@@ -27,16 +28,21 @@ function useNow() {
 }
 
 export function HomeScreen() {
-  const { token, profile, signOut } = useSession()
+  const { token, profile } = useSession()
   const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
+  const promptId = today.data?.prompt.id
+  useEffect(() => {
+    const pr = today.data?.prompt
+    if (pr) void scheduleDailyMoment(pr.id, pr.pushAt, pr.symbol).catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promptId])
   const makeCall = useMakeCall()
   const [horizon, setHorizon] = useState<Horizon>('24h')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; tone: 'muted' | 'danger' } | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
 
-  const promptId = today.data?.prompt.id
   const todays = (calls.data?.calls ?? []).filter((c) => c.promptId === promptId)
   const dailyDone = todays.some((c) => c.horizon === '24h')
   const lightningLeft = LIGHTNING_PER_DAY - todays.filter((c) => c.horizon === '5m').length
@@ -165,10 +171,6 @@ export function HomeScreen() {
         calls={(calls.data?.calls ?? []).filter((c) => c.settledAt && c.id !== active?.id).slice(0, 5)}
         symbol={prompt.symbol}
       />
-
-      <Pressable onPress={() => void signOut()} style={{ alignSelf: 'center', padding: 12 }}>
-        <Text style={styles.muted}>Sign out {profile ? ellipsify(profile.wallet) : ''}</Text>
-      </Pressable>
     </ScrollView>
   )
 }

@@ -46,3 +46,8 @@ CREATE TABLE IF NOT EXISTS warmups (
 CREATE TABLE IF NOT EXISTS faucet_log (wallet TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (wallet, day));
 CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS cron_log (name TEXT PRIMARY KEY, ran_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS warmup_answers (
+  wallet TEXT NOT NULL, warmup_id TEXT NOT NULL, side TEXT NOT NULL,
+  correct INTEGER NOT NULL, answered_at INTEGER NOT NULL,
+  PRIMARY KEY (wallet, warmup_id)
+);

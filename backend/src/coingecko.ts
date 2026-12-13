@@ -10,6 +10,7 @@ export const ATTRIBUTION = {
 
 const PRO_ONCHAIN = 'https://pro-api.coingecko.com/api/v3/onchain'
 const PUBLIC_ONCHAIN = 'https://api.geckoterminal.com/api/v2'
+const PRO_ROOT = 'https://pro-api.coingecko.com/api/v3'
 
 export type CgSource = 'pro' | 'public'
 const apiKey = (env: Env) => env.COINGECKO_API_KEY || env.COIN_GK_K
@@ -157,6 +158,19 @@ export async function poolPriceAt(env: Env, pool: string, t: number): Promise<nu
     .filter(([ts]) => ts <= t && ts > t - 1800)
     .sort((a, b) => b[0] - a[0])[0]
   return candle ? candle[4] : null
+}
+
+/**
+ * Coin price history from Coingecko's core API (needs the key). A range under 90 days comes back hourly.
+ * Returns [ms, price][]; used only by the warm-up seed.
+ */
+export async function coinRange(env: Env, coinId: string, from: number, to: number): Promise<[number, number][]> {
+  const key = apiKey(env)
+  if (!key) throw new CoingeckoError(401, 'coins/market_chart/range needs an API key')
+  const path = `/coins/${coinId}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`
+  const res = await fetch(PRO_ROOT + path, { headers: { accept: 'application/json', 'x-cg-pro-api-key': key } })
+  if (!res.ok) throw new CoingeckoError(res.status, path)
+  return ((await res.json()) as { prices: [number, number][] }).prices
 }
 
 export const num = (v: string | number | null | undefined): number | null => {

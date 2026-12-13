@@ -8,10 +8,13 @@ export function PriceChart({
   points,
   height = 120,
   marker,
+  splitIndex,
 }: {
   points: [number, number][]
   height?: number
   marker?: number
+  /** Draws a vertical divider at this point (e.g. "then" vs "what happened next"). */
+  splitIndex?: number
 }) {
   const [width, setWidth] = useState(0)
   const prices = points.map((p) => p[1]).concat(marker === undefined ? [] : [marker])
@@ -26,6 +29,17 @@ export function PriceChart({
     <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width > 0 && points.length > 1 ? (
         <Svg width={width} height={height}>
+          {splitIndex !== undefined && splitIndex > 0 && splitIndex < points.length ? (
+            <Line
+              x1={x(splitIndex)}
+              x2={x(splitIndex)}
+              y1={0}
+              y2={height}
+              stroke={theme.text}
+              strokeOpacity={0.35}
+              strokeDasharray="3 5"
+            />
+          ) : null}
           {marker !== undefined ? (
             <Line x1={0} x2={width} y1={y(marker)} y2={y(marker)} stroke={theme.muted} strokeDasharray="4 4" />
           ) : null}

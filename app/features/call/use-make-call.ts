@@ -1,6 +1,7 @@
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import { useQueryClient } from '@tanstack/react-query'
+import { scheduleSettled } from '@/utils/notifications'
 import * as Haptics from 'expo-haptics'
 import { fromUint8Array } from 'js-base64'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
@@ -42,6 +43,8 @@ export function useMakeCall() {
       }
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    if (view.symbol)
+      void scheduleSettled(view.id, view.settleAt, view.symbol, view.horizon !== '24h').catch(() => undefined)
     await queryClient.invalidateQueries({ queryKey: ['calls'] })
     await queryClient.invalidateQueries({ queryKey: ['me'] })
     return view

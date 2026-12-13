@@ -11,6 +11,7 @@ export interface Env {
   DEVNET_RPC_URL?: string
   SESSION_SECRET?: string
   FAUCET_SECRET_KEY?: string
+  ADMIN_TOKEN?: string
 }
 
 export const nowSec = () => Math.floor(Date.now() / 1000)
