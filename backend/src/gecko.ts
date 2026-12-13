@@ -13,10 +13,10 @@ export const MAX_TOOL_CALLS = 3
 export const MEMORY_TURNS = 4
 export const IP_PER_HOUR = 40
 const DEFAULT_DAILY_USD = 3
-// Claude Opus 5.5 list prices, $ per million tokens (input / output). Used for the global daily cap.
-const PRICE_IN = 4
-const PRICE_OUT = 20
-const MODEL = 'claude-opus-5-5'
+// Claude Haiku 5.5 list prices, $ per million tokens (input / output, prompts up to 100K). Used for the global daily cap.
+const PRICE_IN = 0.1
+const PRICE_OUT = 0.5
+const MODEL = 'claude-haiku-5-5'
 
 export class GeckoError extends Error {
   constructor(
@@ -319,8 +319,6 @@ export async function ask(env: Env, wallet: string, ip: string, question: unknow
         // After the tool budget is spent, Gecko must answer with what it has.
         tool_choice: toolCalls >= MAX_TOOL_CALLS ? { type: 'none' } : { type: 'auto' },
         output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
         messages,
       })
       inTok += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0)
