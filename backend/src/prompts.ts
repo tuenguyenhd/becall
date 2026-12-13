@@ -97,8 +97,11 @@ async function pick(env: Env, day: string): Promise<Candidate> {
   const candidates = trendingCandidates(await cg.trendingPools(env), recent)
   // Check at most 3 candidates against token info (NSFW flag), to stay inside rate limits.
   for (const c of candidates.slice(0, 3)) {
-    const info = await cg.tokenInfo(env, c.tokenAddress)
-    if (info.data.attributes.is_nsfw !== true) return c
+    const [info, tok] = await Promise.all([cg.tokenInfo(env, c.tokenAddress), cg.token(env, c.tokenAddress)])
+    if (info.data.attributes.is_nsfw === true) continue
+    // The trending pool's reserve can differ from the token's total; require both over the floor.
+    if ((cg.num(tok.data.attributes.total_reserve_in_usd) ?? 0) < MIN_LIQUIDITY_USD) continue
+    return c
   }
   // Coingecko answered but no trending token passed the filters.
   return fallbackCandidate(env, recent)

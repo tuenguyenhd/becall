@@ -1,0 +1,325 @@
+// Calls: prepare (stamp p0, build memo), commit (verify signature or anchor), crowd split, matching.
+import { getAddressEncoder, address } from '@solana/kit'
+import { verifyMessageSignature } from '@solana/wallet-standard-util'
+import * as cg from './coingecko'
+import { Env, nowSec, utcDay } from './env'
+import { anchorMemo, buildMemo, checkMemoTransaction, Horizon, Side, waitForMemoTransaction } from './memo'
+import { ensurePrompt } from './prompts'
+import { fromBase64 } from './session'
+import { levelOf } from './users'
+
+export const HORIZON_SECONDS: Record<Horizon, number> = { '24h': 86_400, '4h': 14_400, '1h': 3_600, '5m': 300 }
+export const PREPARE_TTL = 180
+export const LIGHTNING_PER_DAY = 5
+export const ON_TIME_WINDOW = 120
+export const BOT_FILL_DAILY_AFTER = 600
+
+export class CallError extends Error {
+  constructor(
+    public status: 400 | 404 | 409 | 410,
+    public code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export interface CallRow {
+  id: string
+  wallet: string
+  prompt_id: string
+  horizon: Horizon
+  side: Side
+  confidence: number
+  p0: number
+  called_at: number
+  settle_at: number
+  on_time: number
+  memo: string
+  tx_signature: string | null
+  msg_signature: string | null
+  memo_verified: number
+  committed: number
+  opponent_call_id: string | null
+  opponent_is_bot: number
+  p1: number | null
+  result: string | null
+  exp_delta: number | null
+  crowd_share: number | null
+  settled_at: number | null
+}
+
+/** Laplace-smoothed share of calls on `side`: (same + 1) / (all + 2). */
+export const crowdShare = (sameSide: number, all: number) => (sameSide + 1) / (all + 2)
+
+const newId = () => crypto.randomUUID()
+
+export async function prepareCall(env: Env, wallet: string, body: { horizon?: string; side?: string; confidence?: number }) {
+  const horizon = body.horizon as Horizon
+  if (horizon !== '24h' && horizon !== '5m') throw new CallError(400, 'bad_horizon', 'horizon must be 24h or 5m')
+  const side = body.side as Side
+  if (side !== 'UP' && side !== 'DOWN') throw new CallError(400, 'bad_side', 'side must be UP or DOWN')
+  const confidence = Number(body.confidence)
+  if (![1, 2, 3].includes(confidence)) throw new CallError(400, 'bad_confidence', 'confidence must be 1, 2 or 3')
+
+  const prompt = await ensurePrompt(env)
+  if (horizon === '24h') {
+    const done = await env.DB.prepare(
+      "SELECT id FROM calls WHERE wallet = ? AND prompt_id = ? AND horizon = '24h' AND committed = 1",
+    )
+      .bind(wallet, prompt.id)
+      .first()
+    if (done) throw new CallError(409, 'daily_done', "You already made today's call. Come back tomorrow.")
+  } else {
+    const n = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM calls WHERE wallet = ? AND prompt_id = ? AND horizon = '5m' AND committed = 1",
+    )
+      .bind(wallet, prompt.id)
+      .first<{ n: number }>()
+    if ((n?.n ?? 0) >= LIGHTNING_PER_DAY)
+      throw new CallError(409, 'lightning_limit', `That's all ${LIGHTNING_PER_DAY} Lightning calls for today.`)
+  }
+
+  // p0 is stamped here, uncached, so the client cannot choose a favourable price.
+  const { price: p0 } = await cg.tokenPrice(env, prompt.token_address, true)
+  const t = nowSec()
+  const id = newId()
+  const onTime = horizon === '24h' && t >= prompt.push_at && t <= prompt.push_at + ON_TIME_WINDOW ? 1 : 0
+  // Lightning and news memos are anchored by the backend, so they name the player.
+  const memo = buildMemo({
+    promptId: prompt.id,
+    horizon,
+    side,
+    confidence,
+    p0,
+    t,
+    wallet: horizon === '24h' ? undefined : wallet,
+  })
+  await env.DB.prepare(
+    `INSERT INTO calls (id, wallet, prompt_id, horizon, side, confidence, p0, called_at, settle_at, on_time, memo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, wallet, prompt.id, horizon, side, confidence, p0, t, t + HORIZON_SECONDS[horizon], onTime, memo)
+    .run()
+  return { callId: id, promptId: prompt.id, symbol: prompt.symbol, horizon, side, confidence, p0, memo, expiresAt: t + PREPARE_TTL }
+}
+
+/** MWA signMessages returns the signature, or the message with the signature appended. */
+function extractMessageSignature(memoBytes: Uint8Array, signed: Uint8Array): Uint8Array | null {
+  if (signed.length === 64) return signed
+  if (signed.length === memoBytes.length + 64) {
+    const head = signed.slice(0, memoBytes.length)
+    if (head.every((b, i) => b === memoBytes[i])) return signed.slice(memoBytes.length)
+    const tail = signed.slice(64)
+    if (tail.every((b, i) => b === memoBytes[i])) return signed.slice(0, 64)
+  }
+  return null
+}
+
+export async function commitCall(
+  env: Env,
+  wallet: string,
+  body: { callId?: string; txSignature?: string; msgSignature?: string },
+  waitUntil: (p: Promise<unknown>) => void,
+) {
+  const call = await env.DB.prepare('SELECT * FROM calls WHERE id = ? AND wallet = ?')
+    .bind(body.callId ?? '', wallet)
+    .first<CallRow>()
+  if (!call) throw new CallError(404, 'not_found', 'Call not found')
+  if (call.committed) return describeCall(env, call)
+  if (nowSec() > call.called_at + PREPARE_TTL) throw new CallError(410, 'expired', 'This call expired. Make it again.')
+
+  let txSignature: string | null = null
+  let msgSignature: string | null = null
+  let verified = 0
+
+  if (call.horizon === '24h') {
+    // Re-check the one-daily-call rule: two prepared calls could race.
+    const done = await env.DB.prepare(
+      "SELECT id FROM calls WHERE wallet = ? AND prompt_id = ? AND horizon = '24h' AND committed = 1",
+    )
+      .bind(wallet, call.prompt_id)
+      .first()
+    if (done) throw new CallError(409, 'daily_done', "You already made today's call.")
+
+    if (body.txSignature) {
+      const check = await waitForMemoTransaction(env, body.txSignature, wallet, call.memo)
+      if (check.status === 'invalid') throw new CallError(400, 'bad_transaction', check.reason)
+      txSignature = body.txSignature
+      verified = check.status === 'verified' ? 1 : 0 // 'pending' is re-checked by the cron
+    } else if (body.msgSignature) {
+      const memoBytes = new TextEncoder().encode(call.memo)
+      const sig = extractMessageSignature(memoBytes, fromBase64(body.msgSignature))
+      const publicKey = new Uint8Array(getAddressEncoder().encode(address(wallet)))
+      if (!sig || !verifyMessageSignature({ message: memoBytes, signedMessage: memoBytes, signature: sig, publicKey }))
+        throw new CallError(400, 'bad_signature', 'Message signature does not match the call')
+      msgSignature = body.msgSignature
+      verified = 1
+    } else {
+      throw new CallError(400, 'missing_signature', 'The daily call needs a wallet signature')
+    }
+  }
+
+  const updated = await env.DB.prepare(
+    'UPDATE calls SET committed = 1, tx_signature = ?, msg_signature = ?, memo_verified = ? WHERE id = ? AND committed = 0',
+  )
+    .bind(txSignature, msgSignature, verified, call.id)
+    .run()
+  if (!updated.meta.changes) return describeCall(env, (await getCallRow(env, call.id))!)
+
+  if (call.horizon !== '24h') {
+    // "Anchored by BeCall": post the memo from the backend wallet without making the player wait.
+    waitUntil(
+      anchorMemo(env, call.memo)
+        .then((sig) =>
+          env.DB.prepare('UPDATE calls SET tx_signature = ?, memo_verified = 1 WHERE id = ?').bind(sig, call.id).run(),
+        )
+        .catch((e) => console.warn('anchor failed', call.id, e)),
+    )
+  } else {
+    await bumpStreak(env, wallet)
+  }
+
+  await matchCall(env, call.id)
+  return describeCall(env, (await getCallRow(env, call.id))!)
+}
+
+async function bumpStreak(env: Env, wallet: string) {
+  const today = utcDay()
+  const yesterday = utcDay(Date.now() - 86_400_000)
+  await env.DB.prepare(
+    `UPDATE users SET
+       streak = CASE WHEN last_call_day = ? THEN streak WHEN last_call_day = ? THEN streak + 1 ELSE 1 END,
+       last_call_day = ?
+     WHERE wallet = ?`,
+  )
+    .bind(today, yesterday, today, wallet)
+    .run()
+}
+
+/**
+ * Pairs a committed call with the oldest unmatched committed call on the other side of the same
+ * prompt and horizon, from another player, preferring verified Seekers with each other.
+ * Lightning calls with nobody waiting get the Gecko Bot at once; daily calls get it after 10 minutes (cron).
+ */
+export async function matchCall(env: Env, callId: string) {
+  const call = await getCallRow(env, callId)
+  if (!call || call.opponent_call_id || call.opponent_is_bot) return
+  const me = await env.DB.prepare('SELECT verified_seeker FROM users WHERE wallet = ?')
+    .bind(call.wallet)
+    .first<{ verified_seeker: number }>()
+  const other = call.side === 'UP' ? 'DOWN' : 'UP'
+  const opponent = await env.DB.prepare(
+    `SELECT c.id FROM calls c JOIN users u ON u.wallet = c.wallet
+     WHERE c.prompt_id = ? AND c.horizon = ? AND c.side = ? AND c.committed = 1
+       AND c.opponent_call_id IS NULL AND c.opponent_is_bot = 0 AND c.settled_at IS NULL
+       AND c.wallet != ? AND c.settle_at > ?
+     ORDER BY (u.verified_seeker = ?) DESC, c.called_at ASC LIMIT 1`,
+  )
+    .bind(call.prompt_id, call.horizon, other, call.wallet, nowSec(), me?.verified_seeker ?? 0)
+    .first<{ id: string }>()
+  if (opponent) {
+    // Claim the opponent only if still free, then link back.
+    const claimed = await env.DB.prepare('UPDATE calls SET opponent_call_id = ? WHERE id = ? AND opponent_call_id IS NULL AND opponent_is_bot = 0')
+      .bind(call.id, opponent.id)
+      .run()
+    if (claimed.meta.changes) {
+      await env.DB.prepare('UPDATE calls SET opponent_call_id = ? WHERE id = ?').bind(opponent.id, call.id).run()
+      return
+    }
+  }
+  if (call.horizon === '5m') await env.DB.prepare('UPDATE calls SET opponent_is_bot = 1 WHERE id = ?').bind(call.id).run()
+}
+
+/** Cron: daily calls still unmatched after 10 minutes get the Gecko Bot. Pending memo checks are retried. */
+export async function botFillAndRecheck(env: Env) {
+  await env.DB.prepare(
+    `UPDATE calls SET opponent_is_bot = 1
+     WHERE committed = 1 AND horizon = '24h' AND opponent_call_id IS NULL AND opponent_is_bot = 0
+       AND settled_at IS NULL AND called_at < ?`,
+  )
+    .bind(nowSec() - BOT_FILL_DAILY_AFTER)
+    .run()
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM calls WHERE committed = 1 AND horizon = '24h' AND tx_signature IS NOT NULL
+       AND memo_verified = 0 AND called_at > ? LIMIT 10`,
+  )
+    .bind(nowSec() - 3600)
+    .all<CallRow>()
+  for (const c of results) {
+    const check = await checkMemoTransaction(env, c.tx_signature!, c.wallet, c.memo).catch(() => null)
+    if (check?.status === 'verified') await env.DB.prepare('UPDATE calls SET memo_verified = 1 WHERE id = ?').bind(c.id).run()
+    if (check?.status === 'invalid') console.warn('memo check failed', c.id, check.reason)
+  }
+}
+
+export const getCallRow = (env: Env, id: string) => env.DB.prepare('SELECT * FROM calls WHERE id = ?').bind(id).first<CallRow>()
+
+export async function crowdSplit(env: Env, promptId: string, horizon: Horizon) {
+  const r = await env.DB.prepare(
+    `SELECT SUM(side = 'UP') AS up, SUM(side = 'DOWN') AS down FROM calls
+     WHERE prompt_id = ? AND horizon = ? AND committed = 1`,
+  )
+    .bind(promptId, horizon)
+    .first<{ up: number | null; down: number | null }>()
+  return { up: r?.up ?? 0, down: r?.down ?? 0 }
+}
+
+/** The shape the app shows: call, record type, crowd split, opponent, explorer link. */
+export async function describeCall(env: Env, call: CallRow) {
+  const crowd = await crowdSplit(env, call.prompt_id, call.horizon)
+  let opponent: unknown = null
+  if (call.opponent_is_bot) {
+    opponent = { bot: true, name: 'Gecko Bot', side: call.side === 'UP' ? 'DOWN' : 'UP' }
+  } else if (call.opponent_call_id) {
+    const o = await env.DB.prepare(
+      `SELECT c.side, u.wallet, u.handle, u.exp, u.verified_seeker FROM calls c JOIN users u ON u.wallet = c.wallet WHERE c.id = ?`,
+    )
+      .bind(call.opponent_call_id)
+      .first<{ side: Side; wallet: string; handle: string | null; exp: number; verified_seeker: number }>()
+    if (o)
+      opponent = {
+        bot: false,
+        wallet: o.wallet,
+        handle: o.handle,
+        level: levelOf(o.exp),
+        verifiedSeeker: o.verified_seeker === 1,
+        side: o.side,
+      }
+  }
+  const record =
+    call.horizon === '24h'
+      ? call.msg_signature
+        ? 'signed_offchain'
+        : 'signed_by_you'
+      : call.tx_signature
+        ? 'anchored_by_becall'
+        : call.committed
+          ? 'anchoring'
+          : 'none'
+  return {
+    id: call.id,
+    promptId: call.prompt_id,
+    horizon: call.horizon,
+    side: call.side,
+    confidence: call.confidence,
+    p0: call.p0,
+    calledAt: call.called_at,
+    settleAt: call.settle_at,
+    onTime: call.on_time === 1,
+    memo: call.memo,
+    record,
+    txSignature: call.tx_signature,
+    memoVerified: call.memo_verified === 1,
+    explorerUrl: call.tx_signature ? `https://explorer.solana.com/tx/${call.tx_signature}?cluster=devnet` : null,
+    crowd: {
+      ...crowd,
+      yourSideShare: crowdShare(call.side === 'UP' ? crowd.up : crowd.down, crowd.up + crowd.down),
+    },
+    opponent,
+    result: call.result,
+    p1: call.p1,
+    expDelta: call.exp_delta,
+    settledAt: call.settled_at,
+  }
+}

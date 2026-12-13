@@ -12,6 +12,7 @@ import { createSession, readSession } from './session'
 import { applySeekerStatus, checkSeeker } from './seeker'
 import { faucetBalance, topUp } from './faucet'
 import { getProfile, upsertUser } from './users'
+import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
@@ -21,6 +22,7 @@ app.use('*', cors())
 
 app.onError((err, c) => {
   console.error(err)
+  if (err instanceof CallError) return c.json({ error: err.code, message: err.message }, err.status)
   if (err instanceof CoingeckoError && (err.status === 429 || err.status >= 500)) {
     c.header('Retry-After', '30')
     return c.json({ error: 'upstream_busy', message: 'Market data is busy, try again shortly.' }, 503)
@@ -126,6 +128,33 @@ app.post('/v1/me/refresh-seeker', async (c) => {
   return c.json({ seekerChecked: seeker.checked, profile: await getProfile(c.env, wallet) })
 })
 
+// ---------- calls ----------
+
+app.post('/v1/calls/prepare', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, never>
+  return c.json(await prepareCall(c.env, c.get('wallet'), body))
+})
+
+app.post('/v1/calls/commit', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, never>
+  return c.json(await commitCall(c.env, c.get('wallet'), body, (p) => c.executionCtx.waitUntil(p)))
+})
+
+app.get('/v1/calls', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM calls WHERE wallet = ? AND committed = 1 ORDER BY called_at DESC LIMIT 50',
+  )
+    .bind(c.get('wallet'))
+    .all<CallRow>()
+  return c.json({ calls: await Promise.all(results.map((r) => describeCall(c.env, r))) })
+})
+
+app.get('/v1/calls/:id', async (c) => {
+  const call = await getCallRow(c.env, c.req.param('id'))
+  if (!call || call.wallet !== c.get('wallet') || !call.committed) return c.json({ error: 'not_found' }, 404)
+  return c.json(await describeCall(c.env, call))
+})
+
 app.get('/v1/prompt/today', async (c) => {
   const prompt = await ensurePrompt(c.env)
   const card = await buildCard(c.env, prompt)
@@ -158,6 +187,7 @@ export default {
       ctx.waitUntil(
         Promise.all([
           logCron(env, 'minute'),
+          botFillAndRecheck(env),
           env.DB.prepare('DELETE FROM cache WHERE expires_at < ?').bind(nowSec()).run(),
         ]),
       )
