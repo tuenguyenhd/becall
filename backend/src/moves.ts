@@ -6,6 +6,11 @@ import { EXCLUDED_ADDRESSES, getPrompt, MIN_LIQUIDITY_USD, MIN_POOL_AGE_DAYS, Pr
 
 export const MOVE_H1 = 10 // % in 1 hour
 export const MOVE_H6 = 20 // or % in 6 hours
+/** Bigger changes than these are data errors (e.g. a first trade after a listing), not market moves. */
+export const MAX_H1 = 150
+export const MAX_H6 = 300
+/** Tokenized stocks and other real-world assets track markets outside crypto. */
+export const RWA_COIN_ID = /xstock|tokenized|securities|backed-|-ondo|ondo-/i
 export const MOVES_PER_DAY = 6
 export const MOVE_GAP = 45 * 60
 export const MOVE_OPEN_FOR = 30 * 60
@@ -53,11 +58,13 @@ export function moveCandidates(responses: MegaResponse[], skip: Set<string>, now
       const meta = tokens.get(p.relationships.base_token.data.id)
       const addr = cg.stripNetwork(p.relationships.base_token.data.id)
       if (!meta?.coingecko_coin_id) continue // must be listed on Coingecko itself: filters spoofed tokens
+      if (RWA_COIN_ID.test(meta.coingecko_coin_id)) continue
       if ((cg.num(a.reserve_in_usd) ?? 0) < MIN_LIQUIDITY_USD) continue
       if (!((now - Date.parse(a.pool_created_at)) / 86_400_000 >= MIN_POOL_AGE_DAYS)) continue
       if (EXCLUDED_ADDRESSES.has(addr) || STABLE_SYMBOL.test(meta.symbol) || skip.has(addr)) continue
       const h1 = cg.num(a.price_change_percentage?.h1 ?? null) ?? 0
       const h6 = cg.num(a.price_change_percentage?.h6 ?? null) ?? 0
+      if (Math.abs(h1) > MAX_H1 || Math.abs(h6) > MAX_H6) continue
       const c: MoveCandidate | null =
         Math.abs(h1) >= MOVE_H1
           ? { tokenAddress: addr, symbol: meta.symbol, name: meta.name, imageUrl: meta.image_url, poolAddress: a.address, pct: h1, window: '1h' }

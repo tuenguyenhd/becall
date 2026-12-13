@@ -214,7 +214,8 @@ const ALLOWED_HOSTS = ['coingecko.com', 'geckoterminal.com', 'solana.com', 'sola
 export function filterReply(text: string): string {
   if (/\b(seed phrase|recovery phrase|private key|secret key)\b/i.test(text) && /\b(send|share|enter|paste|give|type)\b/i.test(text))
     return "I can't help with that. Never share a seed phrase or private key with anyone, including BeCall."
-  if (/(?:\b[a-z]{3,8}\b[ \n]+){11,}\b[a-z]{3,8}\b/.test(text)) return "I can't show that."
+  // A recovery phrase is a line of only 12-24 short lowercase words, nothing else (no punctuation or numbers).
+  if (text.split('\n').some((line) => /^\s*(?:[a-z]{3,8}\s+){11,23}[a-z]{3,8}\s*$/.test(line))) return "I can't show that."
   let out = text.replace(/https?:\/\/[^\s)]+/g, (url) => {
     try {
       const host = new URL(url).hostname
@@ -225,6 +226,18 @@ export function filterReply(text: string): string {
   })
   out = out.replace(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`)
   return out.replace(/^#+\s*/gm, '').replace(/\*\*/g, '').trim()
+}
+
+/** Keeps only the last card of each kind per token, in order. */
+function dedupeCards(cards: GeckoCard[]) {
+  const seen = new Set<string>()
+  return [...cards]
+    .reverse()
+    .filter((c) => {
+      const k = `${c.type}:${c.address}`
+      return seen.has(k) ? false : (seen.add(k), true)
+    })
+    .reverse()
 }
 
 // ---------- limits ----------
@@ -359,18 +372,18 @@ export async function ask(env: Env, wallet: string, ip: string, question: unknow
     }
     reply = filterReply(reply) || 'Gecko lost its train of thought. Try asking another way.'
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO gecko_turns (wallet, at, question, answer) VALUES (?, ?, ?, ?)').bind(wallet, t, q, reply),
+      env.DB.prepare('INSERT INTO gecko_turns (wallet, at, question, answer, cards) VALUES (?, ?, ?, ?, ?)').bind(
+        wallet,
+        t,
+        q,
+        reply,
+        JSON.stringify(dedupeCards(cards)),
+      ),
       env.DB.prepare(
         'UPDATE gecko_usage SET questions = questions + 1, input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE wallet = ? AND day = ?',
       ).bind(inTok, outTok, wallet, day),
     ])
-    // Keep only the last card of each kind per token, in order.
-    const seen = new Set<string>()
-    const outCards = cards.reverse().filter((c) => {
-      const k = `${c.type}:${c.address}`
-      return seen.has(k) ? false : (seen.add(k), true)
-    }).reverse()
-    return { reply, cards: outCards, ...(await usage(env, wallet)) }
+    return { reply, cards: dedupeCards(cards), ...(await usage(env, wallet)) }
   } catch (e) {
     // Failed answers still count their tokens, but not as a question.
     if (inTok || outTok)
@@ -392,11 +405,12 @@ export async function ask(env: Env, wallet: string, ip: string, question: unknow
 
 export async function history(env: Env, wallet: string) {
   const { results } = await env.DB.prepare(
-    'SELECT at, question, answer FROM gecko_turns WHERE wallet = ? AND at > ? ORDER BY at DESC LIMIT 20',
+    'SELECT at, question, answer, cards FROM gecko_turns WHERE wallet = ? AND at > ? ORDER BY at DESC LIMIT 20',
   )
     .bind(wallet, nowSec() - 86_400)
-    .all<{ at: number; question: string; answer: string }>()
-  return { turns: results.reverse(), ...(await usage(env, wallet)) }
+    .all<{ at: number; question: string; answer: string; cards: string | null }>()
+  const turns = results.reverse().map((r) => ({ ...r, cards: r.cards ? (JSON.parse(r.cards) as GeckoCard[]) : [] }))
+  return { turns, ...(await usage(env, wallet)) }
 }
 
 /** Daily cron: message text is kept 30 days, tool logs 90, IP counters 2 days. */

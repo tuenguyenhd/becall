@@ -84,7 +84,7 @@ export function GeckoScreen() {
             <View key={`${t.at}-${i}`} style={{ gap: 8 }}>
               <Bubble mine text={t.question} />
               <Bubble text={t.answer} />
-              {(cards[i] ?? []).map((c) => (
+              {(cards[i] ?? t.cards ?? []).map((c) => (
                 <Card key={`${c.type}-${c.address}`} c={c} />
               ))}
             </View>
@@ -147,7 +147,7 @@ function Card({ c }: { c: GeckoCard }) {
     return (
       <View style={styles.card}>
         <Text style={styles.muted}>
-          ${c.symbol} · last {c.range === '7d' ? '7 days' : '24 hours'}
+          ${c.symbol.replace(/^\$/, '')} · last {c.range === '7d' ? '7 days' : '24 hours'}
         </Text>
         <PriceChart points={c.points} height={80} />
       </View>
@@ -157,7 +157,7 @@ function Card({ c }: { c: GeckoCard }) {
     <View style={styles.card}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {c.imageUrl ? <Image source={{ uri: c.imageUrl }} style={{ width: 28, height: 28, borderRadius: 14 }} /> : null}
-        <Text style={styles.cardTitle}>${c.symbol}</Text>
+        <Text style={styles.cardTitle}>${c.symbol.replace(/^\$/, '')}</Text>
         <Text style={[styles.cardTitle, { marginLeft: 'auto' }]}>{c.price !== null ? formatPrice(c.price) : '–'}</Text>
       </View>
       <Text style={styles.muted}>

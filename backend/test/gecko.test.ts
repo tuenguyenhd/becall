@@ -16,6 +16,10 @@ describe('filterReply', () => {
   it('blocks seed-phrase-like word runs', () => {
     expect(filterReply('abandon ability able about above absent absorb abstract absurd abuse access accident')).toBe("I can't show that.")
   })
+  it('does not block normal sentences', () => {
+    const t = 'WIF is down about three percent over the past week and its top holders own a large share'
+    expect(filterReply(t)).toBe(t)
+  })
   it('strips markdown headings and bold', () => {
     expect(filterReply('## Price\n**BONK** is up')).toBe('Price\nBONK is up')
   })

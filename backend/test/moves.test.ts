@@ -43,4 +43,17 @@ describe('moveCandidates', () => {
     )
     expect(r).toEqual([])
   })
+  it('drops impossible moves (data errors) and tokenized stocks', () => {
+    const r = moveCandidates(
+      [
+        {
+          data: [pool('SKHY', 109883, 109883), pool('NVDAX', 12, 1), pool('OK', 11, 1)],
+          included: [tok('SKHY'), tok('NVDAX', 'nvidia-xstock'), tok('OK')],
+        },
+      ],
+      new Set(),
+      now,
+    )
+    expect(r.map((c) => c.symbol)).toEqual(['OK'])
+  })
 })
