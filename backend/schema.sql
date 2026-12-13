@@ -1,0 +1,48 @@
+CREATE TABLE IF NOT EXISTS users (
+  wallet TEXT PRIMARY KEY,
+  handle TEXT,
+  verified_seeker INTEGER NOT NULL DEFAULT 0,
+  sgt_mint TEXT UNIQUE,
+  skr_holder INTEGER NOT NULL DEFAULT 0,
+  exp INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  win_streak INTEGER NOT NULL DEFAULT 0,
+  last_call_day TEXT,
+  warmup_done INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS siws_nonces (
+  nonce TEXT PRIMARY KEY, payload TEXT NOT NULL,
+  expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS prompts (
+  id TEXT PRIMARY KEY,
+  token_address TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT,
+  pool_address TEXT, image_url TEXT,
+  push_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY,
+  wallet TEXT NOT NULL, prompt_id TEXT NOT NULL,
+  horizon TEXT NOT NULL,
+  side TEXT NOT NULL, confidence INTEGER NOT NULL,
+  p0 REAL NOT NULL, called_at INTEGER NOT NULL, settle_at INTEGER NOT NULL,
+  on_time INTEGER NOT NULL DEFAULT 0,
+  memo TEXT NOT NULL, tx_signature TEXT, msg_signature TEXT,
+  memo_verified INTEGER NOT NULL DEFAULT 0,
+  committed INTEGER NOT NULL DEFAULT 0,
+  opponent_call_id TEXT, opponent_is_bot INTEGER NOT NULL DEFAULT 0,
+  p1 REAL, result TEXT,
+  exp_delta INTEGER, crowd_share REAL, settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS calls_due ON calls (settled_at, settle_at);
+CREATE INDEX IF NOT EXISTS calls_match ON calls (prompt_id, horizon, side, opponent_call_id);
+CREATE TABLE IF NOT EXISTS warmups (
+  id TEXT PRIMARY KEY, symbol TEXT NOT NULL, asked_at INTEGER NOT NULL,
+  series_before TEXT NOT NULL,
+  series_after TEXT NOT NULL,
+  answer TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS faucet_log (wallet TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (wallet, day));
+CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS cron_log (name TEXT PRIMARY KEY, ran_at INTEGER NOT NULL);

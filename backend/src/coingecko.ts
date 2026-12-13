@@ -1,0 +1,151 @@
+// The only module that talks to Coingecko, and the only place the API key is read.
+// With COINGECKO_API_KEY set: Coingecko Pro API (on-chain / GeckoTerminal endpoints).
+// Without it: GeckoTerminal's public API (same Coingecko data, same response shapes, low rate limit).
+import { Env, nowSec } from './env'
+
+export const ATTRIBUTION = {
+  text: 'On-chain data provided by GeckoTerminal · Powered by Coingecko API',
+  url: 'https://www.coingecko.com/en/api',
+}
+
+const PRO_ONCHAIN = 'https://pro-api.coingecko.com/api/v3/onchain'
+const PUBLIC_ONCHAIN = 'https://api.geckoterminal.com/api/v2'
+
+export type CgSource = 'pro' | 'public'
+export const cgSource = (env: Env): CgSource => (env.COINGECKO_API_KEY ? 'pro' : 'public')
+
+export class CoingeckoError extends Error {
+  constructor(
+    public status: number,
+    public path: string,
+  ) {
+    super(`Coingecko ${status} on ${path}`)
+  }
+}
+
+async function getRaw(env: Env, path: string): Promise<unknown> {
+  const pro = cgSource(env) === 'pro'
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (pro) headers['x-cg-pro-api-key'] = env.COINGECKO_API_KEY!
+  const res = await fetch((pro ? PRO_ONCHAIN : PUBLIC_ONCHAIN) + path, { headers })
+  if (!res.ok) throw new CoingeckoError(res.status, path)
+  return res.json()
+}
+
+/** GET with a D1-backed cache. ttl 0 = never cached (used for p0 / p1). */
+async function get<T>(env: Env, path: string, ttl: number): Promise<T> {
+  if (ttl <= 0) return (await getRaw(env, path)) as T
+  const key = `cg:${cgSource(env)}:${path}`
+  const hit = await env.DB.prepare('SELECT value FROM cache WHERE key = ? AND expires_at > ?')
+    .bind(key, nowSec())
+    .first<{ value: string }>()
+  if (hit) return JSON.parse(hit.value) as T
+  const data = await getRaw(env, path)
+  await env.DB.prepare('INSERT OR REPLACE INTO cache (key, value, expires_at) VALUES (?, ?, ?)')
+    .bind(key, JSON.stringify(data), nowSec() + ttl)
+    .run()
+  return data as T
+}
+
+// ---------- typed responses (fields confirmed against live responses on 2026-12-13) ----------
+
+interface Rel {
+  data: { id: string; type: string }
+}
+export interface TrendingPool {
+  id: string
+  attributes: {
+    address: string
+    name: string
+    pool_created_at: string
+    reserve_in_usd: string
+    base_token_price_usd: string
+  }
+  relationships: { base_token: Rel; quote_token: Rel }
+}
+export interface TrendingResponse {
+  data: TrendingPool[]
+  included?: { id: string; attributes: { address: string; name: string; symbol: string; image_url: string | null } }[]
+}
+export interface TokenResponse {
+  data: {
+    attributes: {
+      address: string
+      name: string
+      symbol: string
+      image_url: string | null
+      coingecko_coin_id: string | null
+      price_usd: string | null
+      fdv_usd: string | null
+      market_cap_usd: string | null
+      total_reserve_in_usd: string | null
+      volume_usd: { h24: string | null }
+    }
+    relationships?: { top_pools?: { data: { id: string }[] } }
+  }
+}
+export interface TokenInfoResponse {
+  data: {
+    attributes: {
+      gt_score: number | null
+      is_nsfw: boolean | null
+      mint_authority: string | null
+      freeze_authority: string | null
+      holders: { count: number | null; distribution_percentage: { top_10: string | null } | null } | null
+    }
+  }
+}
+interface SimplePriceResponse {
+  data: {
+    attributes: {
+      token_prices: Record<string, string | null>
+      h24_price_change_percentage?: Record<string, string | null>
+    }
+  }
+}
+interface OhlcvResponse {
+  data: { attributes: { ohlcv_list: [number, number, number, number, number, number][] } }
+}
+
+// ---------- endpoints ----------
+
+export const trendingPools = (env: Env) =>
+  get<TrendingResponse>(env, '/networks/solana/trending_pools?include=base_token', 60 * 60)
+
+export const token = (env: Env, address: string) =>
+  get<TokenResponse>(env, `/networks/solana/tokens/${address}?include=top_pools`, 60)
+
+export const tokenInfo = (env: Env, address: string) =>
+  get<TokenInfoResponse>(env, `/networks/solana/tokens/${address}/info`, 10 * 60)
+
+/** Live price. `fresh` skips the cache: required for p0 and p1. */
+export async function tokenPrice(env: Env, address: string, fresh = false) {
+  const res = await get<SimplePriceResponse>(
+    env,
+    `/simple/networks/solana/token_price/${address}?include_24hr_price_change=true`,
+    fresh ? 0 : 15,
+  )
+  const a = res.data.attributes
+  const price = num(a.token_prices[address])
+  if (price === null) throw new Error(`No price for ${address}`)
+  return { price, change24h: num(a.h24_price_change_percentage?.[address] ?? null) }
+}
+
+/** Last `hours` hourly candles of a pool, priced in USD for its base token: [[t, close], ...] oldest first. */
+export async function poolChart(env: Env, pool: string, hours = 48) {
+  const res = await get<OhlcvResponse>(
+    env,
+    `/networks/solana/pools/${pool}/ohlcv/hour?limit=${hours}&currency=usd&token=base`,
+    5 * 60,
+  )
+  return res.data.attributes.ohlcv_list.map(([t, , , , c]) => [t, c] as [number, number]).sort((x, y) => x[0] - y[0])
+}
+
+export const num = (v: string | number | null | undefined): number | null => {
+  if (v === null || v === undefined) return null
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+/** "solana_<address>" -> "<address>" */
+export const stripNetwork = (id: string) => id.replace(/^solana_/, '')
