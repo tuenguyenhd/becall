@@ -288,7 +288,9 @@ export async function crowdSplit(env: Env, promptId: string, horizon: Horizon) {
 /** The shape the app shows: call, record type, crowd split, opponent, explorer link. */
 export async function describeCall(env: Env, call: CallRow) {
   const crowd = await crowdSplit(env, call.prompt_id, call.horizon)
-  const prompt = await env.DB.prepare('SELECT symbol FROM prompts WHERE id = ?').bind(call.prompt_id).first<{ symbol: string }>()
+  const prompt = call.prompt_id.startsWith('duel:')
+    ? await env.DB.prepare('SELECT symbol FROM live_duels WHERE id = ?').bind(call.prompt_id.slice(5)).first<{ symbol: string }>()
+    : await env.DB.prepare('SELECT symbol FROM prompts WHERE id = ?').bind(call.prompt_id).first<{ symbol: string }>()
   let opponent: unknown = null
   if (call.opponent_is_bot) {
     opponent = { bot: true, name: 'Gecko Bot', side: call.side === 'UP' ? 'DOWN' : 'UP' }

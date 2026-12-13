@@ -1,3 +1,4 @@
+import type { Horizon } from '@/features/call/call-api'
 // Local notifications only (no Firebase): the daily call moment and "your call has settled".
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
@@ -51,7 +52,7 @@ export function scheduleDailyMoment(promptId: string, pushAt: number, symbol: st
   return scheduleAt(`daily-${promptId}`, new Date(pushAt * 1000), '⚡ Time to BeCall', `2 minutes to call $${symbol}.`)
 }
 
-export function scheduleSettled(callId: string, settleAt: number, symbol: string, horizon: '24h' | '1h' | '5m') {
+export function scheduleSettled(callId: string, settleAt: number, symbol: string, horizon: Horizon) {
   return scheduleAt(
     `settle-${callId}`,
     new Date(settleAt * 1000 + 5_000),

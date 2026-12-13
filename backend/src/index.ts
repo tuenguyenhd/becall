@@ -17,6 +17,7 @@ import { dropStalePrepared, settleDue } from './settle'
 import { answerRound, nextRounds, seedCoin, WarmupError } from './warmup'
 import { leaderboard } from './leaderboard'
 import { detectMove, movesToday, openMove } from './moves'
+import * as duel from './duel'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -244,6 +245,29 @@ app.post('/admin/seed-warmups', async (c) => {
   return c.json(await seedCoin(c.env, coin, symbol, Number(c.req.query('want') ?? 5), Number(c.req.query('tries') ?? 10)))
 })
 
+// ---------- Quick Duel ----------
+
+const duelRoute = async (c: { json: (b: unknown, s?: number) => Response }, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof duel.DuelError) return c.json({ error: 'duel', message: e.message }, e.status)
+    throw e
+  }
+}
+app.get('/v1/duel/tokens', async (c) => c.json({ tokens: await duel.getDuelList(c.env), attribution: ATTRIBUTION }))
+app.get('/v1/duel/status', (c) => duelRoute(c, () => duel.status(c.env, c.get('wallet'), (p) => c.executionCtx.waitUntil(p))))
+app.post('/v1/duel/ready', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { token?: unknown }
+  return duelRoute(c, () => duel.ready(c.env, c.get('wallet'), body.token))
+})
+app.post('/v1/duel/leave', (c) => duelRoute(c, () => duel.leave(c.env, c.get('wallet'))))
+app.post('/v1/duel/bot', (c) => duelRoute(c, () => duel.duelBot(c.env, c.get('wallet'))))
+app.post('/v1/duel/pick', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { side?: unknown; confidence?: unknown }
+  return duelRoute(c, () => duel.pick(c.env, c.get('wallet'), body.side, body.confidence, (p) => c.executionCtx.waitUntil(p)))
+})
+
 // Big moves opened in the last 24 hours (open ones first). The app shows open moves and the
 // player's own move calls until they settle.
 app.get('/v1/prompts/live', async (c) => {
@@ -306,6 +330,7 @@ export default {
           botFillAndRecheck(env),
           settleDue(env).then((n) => (n ? logCron(env, 'settle') : undefined)),
           dropStalePrepared(env),
+          duel.duelCron(env),
           // Big move detection every 5 minutes.
           new Date(event.scheduledTime).getUTCMinutes() % 5 === 0
             ? detectMove(env).then((id) => logCron(env, id ? 'move-opened' : 'move-scan'))

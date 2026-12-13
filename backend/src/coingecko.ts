@@ -167,6 +167,26 @@ export async function poolPriceAt(env: Env, pool: string, t: number): Promise<nu
  * Coin price history from Coingecko's core API (needs the key). A range under 90 days comes back hourly.
  * Returns [ms, price][]; used only by the warm-up seed.
  */
+/** GET on Coingecko's core API (needs the key). Not cached here; callers cache their own result. */
+export async function coreGet<T>(env: Env, path: string): Promise<T> {
+  const key = apiKey(env)
+  if (!key) throw new CoingeckoError(401, path)
+  const res = await fetch(PRO_ROOT + path, { headers: { accept: 'application/json', 'x-cg-pro-api-key': key } })
+  if (!res.ok) throw new CoingeckoError(res.status, path)
+  return (await res.json()) as T
+}
+
+/** Stores any JSON in the D1 cache (for derived results such as the daily duel list). */
+export async function remember<T>(env: Env, key: string, ttl: number, make: () => Promise<T>): Promise<T> {
+  const hit = await env.DB.prepare('SELECT value FROM cache WHERE key = ? AND expires_at > ?').bind(key, nowSec()).first<{ value: string }>()
+  if (hit) return JSON.parse(hit.value) as T
+  const v = await make()
+  await env.DB.prepare('INSERT OR REPLACE INTO cache (key, value, expires_at) VALUES (?, ?, ?)')
+    .bind(key, JSON.stringify(v), nowSec() + ttl)
+    .run()
+  return v
+}
+
 export async function coinRange(env: Env, coinId: string, from: number, to: number): Promise<[number, number][]> {
   const key = apiKey(env)
   if (!key) throw new CoingeckoError(401, 'coins/market_chart/range needs an API key')

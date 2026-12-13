@@ -6,13 +6,15 @@ import { theme } from '@/constants/theme'
 import { HomeScreen } from '@/features/call/home-screen'
 import { LeaderboardScreen } from '@/features/board/leaderboard-screen'
 import { ProfileScreen } from '@/features/profile/profile-screen'
+import { DuelScreen } from '@/features/duel/duel-screen'
 import { ConnectScreen } from '@/features/session/connect-screen'
 import { useSession } from '@/features/session/session-provider'
 import { WarmupScreen } from '@/features/warmup/warmup-screen'
 
-type Tab = 'play' | 'board' | 'me'
+type Tab = 'play' | 'duel' | 'board' | 'me'
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'play', label: 'Play', icon: '⚡' },
+  { id: 'duel', label: 'Duel', icon: '⚔️' },
   { id: 'board', label: 'Board', icon: '🏆' },
   { id: 'me', label: 'Me', icon: '👤' },
 ]
@@ -42,7 +44,7 @@ export default function Index() {
     return (
       <>
         <View style={{ flex: 1 }}>
-          {tab === 'play' ? <HomeScreen /> : tab === 'board' ? <LeaderboardScreen /> : <ProfileScreen />}
+          {tab === 'play' ? <HomeScreen /> : tab === 'duel' ? <DuelScreen /> : tab === 'board' ? <LeaderboardScreen /> : <ProfileScreen />}
         </View>
         <View style={styles.tabBar}>
           {TABS.map((t) => (

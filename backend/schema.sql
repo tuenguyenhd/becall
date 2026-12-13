@@ -54,3 +54,22 @@ CREATE TABLE IF NOT EXISTS warmup_answers (
   correct INTEGER NOT NULL, answered_at INTEGER NOT NULL,
   PRIMARY KEY (wallet, warmup_id)
 );
+-- Quick Duel (17.12)
+CREATE TABLE IF NOT EXISTS duel_queue (
+  wallet TEXT PRIMARY KEY, ready_at INTEGER NOT NULL,
+  status TEXT NOT NULL,              -- waiting, matched, left
+  duel_id TEXT, token_pref TEXT NOT NULL DEFAULT 'any'
+);
+CREATE TABLE IF NOT EXISTS live_duels (
+  id TEXT PRIMARY KEY,
+  wallet_a TEXT NOT NULL, wallet_b TEXT,           -- b is NULL for a Gecko Bot duel
+  token_address TEXT NOT NULL, symbol TEXT NOT NULL, image_url TEXT,
+  pick_deadline INTEGER NOT NULL,
+  side_a TEXT, conf_a INTEGER, side_b TEXT, conf_b INTEGER,
+  p0 REAL, started_at INTEGER, settle_at INTEGER, p1 REAL,
+  winner TEXT,                                      -- a, b, draw, void
+  exp_a INTEGER, exp_b INTEGER,
+  tx_signature TEXT, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS live_duels_a ON live_duels (wallet_a, created_at);
+CREATE INDEX IF NOT EXISTS live_duels_b ON live_duels (wallet_b, created_at);

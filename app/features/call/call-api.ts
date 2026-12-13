@@ -1,7 +1,7 @@
 import { api } from '@/utils/api'
 
 export type Side = 'UP' | 'DOWN'
-export type Horizon = '24h' | '1h' | '5m'
+export type Horizon = '24h' | '1h' | '5m' | '3m'
 
 export interface Today {
   prompt: {
