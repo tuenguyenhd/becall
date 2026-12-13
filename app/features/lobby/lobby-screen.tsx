@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { ReactNode } from 'react'
+import React, { ReactNode } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { theme } from '@/constants/theme'
 import { getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
@@ -103,9 +104,16 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
           </Text>
         </View>
         <View style={styles.streak}>
-          <Text style={styles.streakText}>🔥 {p.streak}</Text>
+          <MaterialCommunityIcons name="fire" size={20} color={theme.down} />
+          <Text style={styles.streakText}>{p.streak}</Text>
         </View>
-        <Pressable testID="open-gecko" onPress={() => router.push('/gecko')} hitSlop={10}>
+        <Pressable
+          testID="open-gecko"
+          accessibilityRole="button"
+          accessibilityLabel="Ask Gecko"
+          onPress={() => router.push('/gecko')}
+          hitSlop={10}
+        >
           <GeckoIcon size={40} />
         </Pressable>
       </View>
@@ -126,7 +134,10 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
           <Text style={styles.heroKicker}>PVP · 3 MIN · UP OR DOWN</Text>
           {duelLive ? <Badge text={d!.state === 'waiting' ? 'SEARCHING' : 'LIVE'} color={theme.danger} /> : null}
         </View>
-        <Text style={styles.heroTitle}>⚔️ Quick Duel</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <MaterialCommunityIcons name="sword-cross" size={32} color={theme.accent} />
+          <Text style={styles.heroTitle}>Quick Duel</Text>
+        </View>
         <Text style={styles.heroSub}>
           {duelLive
             ? d!.state === 'waiting'
@@ -147,7 +158,7 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
             today.data?.prompt.imageUrl ? (
               <Image source={{ uri: today.data.prompt.imageUrl }} style={styles.tokenIcon} />
             ) : (
-              <Text style={styles.tileIcon}>📅</Text>
+              <Icon name="calendar-today" color={theme.accent} />
             )
           }
           title="Daily Call"
@@ -168,7 +179,7 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
         />
         <Tile
           testID="lobby-lightning"
-          icon={<Text style={styles.tileIcon}>⚡</Text>}
+          icon={<Icon name="lightning-bolt" color="#ffd23f" />}
           title="Lightning"
           line="5-minute calls"
           status={lightningLeft > 0 ? `${lightningLeft} of ${LIGHTNING_PER_DAY} left today` : 'Back tomorrow'}
@@ -177,7 +188,7 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
         />
         <Tile
           testID="lobby-move"
-          icon={<Text style={styles.tileIcon}>🚀</Text>}
+          icon={<Icon name="rocket-launch" color={theme.down} />}
           title="Big Move"
           line={
             openMove
@@ -212,12 +223,12 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
         />
         <Tile
           testID="lobby-friends"
-          icon={<Text style={styles.tileIcon}>👥</Text>}
+          icon={<Icon name="account-group" color={theme.up} />}
           title="Friends"
           line={`${social.data?.connections.length ?? 0} connected`}
           status={
             invites
-              ? `⚔️ ${invites} challenge${invites > 1 ? 's' : ''}`
+              ? `${invites} challenge${invites > 1 ? 's' : ''}`
               : unread > 0
                 ? `${unread} new message${unread > 1 ? 's' : ''}`
                 : 'Chat and rematch'
@@ -231,7 +242,7 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
         />
         <Tile
           testID="lobby-board"
-          icon={<Text style={styles.tileIcon}>🏆</Text>}
+          icon={<Icon name="trophy" color="#ffd23f" />}
           title="Leaderboard"
           line="This week"
           status={
@@ -243,6 +254,10 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
       <Text style={styles.footer}>On-chain data by GeckoTerminal · Powered by Coingecko API</Text>
     </ScrollView>
   )
+}
+
+function Icon({ name, color }: { name: React.ComponentProps<typeof MaterialCommunityIcons>['name']; color: string }) {
+  return <MaterialCommunityIcons name={name} size={24} color={color} />
 }
 
 function Badge({ text, color }: { text: string; color: string }) {
@@ -313,6 +328,9 @@ const styles = StyleSheet.create({
   barFill: { height: 8, borderRadius: 4, backgroundColor: theme.accent },
   small: { color: theme.muted, fontSize: 12 },
   streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: theme.card,
     borderRadius: 14,
     paddingHorizontal: 10,
@@ -361,7 +379,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileIcon: { fontSize: 22 },
   tokenIcon: { width: 30, height: 30, borderRadius: 15 },
   tileTitle: { color: theme.text, fontSize: 17, fontWeight: '900' },
   tileLine: { color: theme.muted, fontSize: 13 },

@@ -20,6 +20,7 @@ export function GeckoScreen() {
   const { token } = useSession()
   const queryClient = useQueryClient()
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
+  const opened = useRef(false)
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,12 +62,29 @@ export function GeckoScreen() {
             <Text style={styles.title}>Ask Gecko</Text>
             <Text style={styles.muted}>Coingecko data · information, not advice</Text>
           </View>
-          <Pressable testID="gecko-close" onPress={() => router.back()} hitSlop={12}>
+          <Pressable
+            testID="gecko-close"
+            accessibilityRole="button"
+            accessibilityLabel="Close Ask Gecko"
+            onPress={() => router.back()}
+            hitSlop={12}
+          >
             <Text style={styles.close}>✕</Text>
           </Pressable>
         </View>
 
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.chat} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.chat}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            // Open on the newest answer, not the oldest question.
+            if (!opened.current && turns.length) {
+              opened.current = true
+              scrollRef.current?.scrollToEnd({ animated: false })
+            }
+          }}
+        >
           {turns.length === 0 && !pending ? (
             <View style={{ gap: 10 }}>
               <Text style={styles.text}>
@@ -114,6 +132,8 @@ export function GeckoScreen() {
             />
             <Pressable
               testID="gecko-send"
+              accessibilityRole="button"
+              accessibilityLabel="Send question"
               onPress={() => void send(input)}
               disabled={!input.trim() || !!pending}
               style={[styles.send, (!input.trim() || !!pending) && { opacity: 0.4 }]}

@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { theme } from '@/constants/theme'
 import { HomeScreen } from '@/features/call/home-screen'
 import { LeaderboardScreen } from '@/features/board/leaderboard-screen'
@@ -16,12 +17,12 @@ import { WarmupScreen } from '@/features/warmup/warmup-screen'
 
 type Tab = 'home' | 'play' | 'duel' | 'friends' | 'board' | 'me'
 // Board opens from the lobby; it is not in the bar.
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Home', icon: '🏠' },
-  { id: 'play', label: 'Calls', icon: '⚡' },
-  { id: 'duel', label: 'Duel', icon: '⚔️' },
-  { id: 'friends', label: 'Friends', icon: '👥' },
-  { id: 'me', label: 'Me', icon: '👤' },
+const TABS: { id: Tab; label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] }[] = [
+  { id: 'home', label: 'Home', icon: 'home-variant' },
+  { id: 'play', label: 'Calls', icon: 'lightning-bolt' },
+  { id: 'duel', label: 'Duel', icon: 'sword-cross' },
+  { id: 'friends', label: 'Friends', icon: 'account-group' },
+  { id: 'me', label: 'Me', icon: 'account-circle' },
 ]
 const WARMUP_SKIPPED = 'becall.warmup-skipped'
 
@@ -79,24 +80,28 @@ export default function Index() {
           )}
         </View>
         <View style={styles.tabBar}>
-          {TABS.map((t) => (
-            <Pressable key={t.id} testID={`tab-${t.id}`} onPress={() => setTab(t.id)} style={styles.tab}>
-              <Text style={styles.icon}>{t.icon}</Text>
-              {t.id === 'friends' && unread > 0 ? (
-                <View style={styles.dot}>
-                  <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
-                </View>
-              ) : null}
-              <Text
-                style={[
-                  styles.label,
-                  (tab === t.id || (tab === 'board' && t.id === 'home')) && { color: theme.accent },
-                ]}
+          {TABS.map((t) => {
+            const on = tab === t.id || (tab === 'board' && t.id === 'home')
+            return (
+              <Pressable
+                key={t.id}
+                testID={`tab-${t.id}`}
+                accessibilityRole="tab"
+                accessibilityLabel={t.id === 'friends' && unread > 0 ? `${t.label}, ${unread} new` : t.label}
+                accessibilityState={{ selected: on }}
+                onPress={() => setTab(t.id)}
+                style={styles.tab}
               >
-                {t.label}
-              </Text>
-            </Pressable>
-          ))}
+                <MaterialCommunityIcons name={t.icon} size={26} color={on ? theme.accent : theme.muted} />
+                {t.id === 'friends' && unread > 0 ? (
+                  <View style={styles.dot}>
+                    <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
+                  </View>
+                ) : null}
+                <Text style={[styles.label, on && { color: theme.accent }]}>{t.label}</Text>
+              </Pressable>
+            )
+          })}
         </View>
       </>
     )
@@ -107,8 +112,7 @@ export default function Index() {
 
 const styles = StyleSheet.create({
   tabBar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: theme.cardBorder, backgroundColor: theme.bg },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  icon: { fontSize: 20 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2, minHeight: 56 },
   label: { color: theme.muted, fontSize: 12, fontWeight: '700' },
   dot: {
     position: 'absolute',

@@ -99,6 +99,19 @@ export function DuelScreen() {
               ? `${s.playersReady} ${s.playersReady === 1 ? 'player' : 'players'} ready now · ${s.duelsLeft} duels left today`
               : ' '}
           </Text>
+          <View style={styles.how}>
+            <Text style={styles.howTitle}>How it works</Text>
+            {[
+              ['1', 'Tap Ready. You are matched with a player; Gecko Bot steps in after a minute.'],
+              ['2', 'You both pick Up or Down within 10 seconds. Picks stay hidden until both lock.'],
+              ['3', 'Three minutes later the price decides. Winner takes the EXP.'],
+            ].map(([n, t]) => (
+              <View key={n} style={styles.howRow}>
+                <Text style={styles.howNum}>{n}</Text>
+                <Text style={styles.howText}>{t}</Text>
+              </View>
+            ))}
+          </View>
           {tokens.data ? <Attribution {...tokens.data.attribution} /> : null}
         </>
       ) : null}
@@ -414,4 +427,26 @@ const styles = StyleSheet.create({
     backgroundColor: theme.text,
   },
   tugLabel: { position: 'absolute', top: 6, color: theme.bg, fontWeight: '900', fontSize: 15 },
+  how: {
+    backgroundColor: theme.card,
+    borderColor: theme.cardBorder,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    padding: 16,
+    gap: 12,
+  },
+  howTitle: { color: theme.text, fontSize: 17, fontWeight: '800' },
+  howRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  howNum: {
+    color: theme.bg,
+    backgroundColor: theme.accent,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    textAlign: 'center',
+    lineHeight: 26,
+    fontWeight: '900',
+    overflow: 'hidden',
+  },
+  howText: { color: theme.muted, fontSize: 15, flex: 1, lineHeight: 21 },
 })

@@ -120,7 +120,7 @@ export function ProfileScreen() {
               {!c.settledAt
                 ? 'open'
                 : c.result === 'PUSH'
-                  ? 'push'
+                  ? 'draw'
                   : `${(c.expDelta ?? 0) > 0 ? '+' : ''}${c.expDelta}`}
             </Text>
           </View>

@@ -32,7 +32,7 @@ export function useNow() {
 
 /** `start`: opened from the lobby on a mode; `n` changes on every lobby tap. */
 export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } } = {}) {
-  const { token, profile } = useSession()
+  const { token } = useSession()
   const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
   const promptId = today.data?.prompt.id
@@ -118,21 +118,15 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   return (
     <ScrollView ref={scrollRef} contentContainerStyle={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.brand}>BeCall</Text>
-        {profile ? (
-          <Text style={[styles.muted, { marginLeft: 'auto' }]}>
-            Lv {profile.level} · {profile.exp} EXP · 🔥 {profile.streak}
-            {profile.verifiedSeeker ? ' · ✓ Seeker' : ''}
-          </Text>
-        ) : null}
+        <Text style={styles.brand}>Calls</Text>
         <Pressable
           testID="open-gecko"
           accessibilityLabel="Ask Gecko"
           onPress={() => router.push('/gecko')}
           hitSlop={10}
-          style={{ marginLeft: 12 }}
+          style={{ marginLeft: 'auto' }}
         >
-          <GeckoIcon size={30} />
+          <GeckoIcon size={34} />
         </Pressable>
       </View>
 
@@ -181,7 +175,8 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
             setPickedHorizon(true)
             setHorizon('24h')
           }}
-          title={dailyDone ? 'Daily · done ✓' : 'Daily · 24h'}
+          title="Daily"
+          sub={dailyDone ? 'done ✓' : '24 hours'}
         />
         <ToggleButton
           active={horizon === '5m'}
@@ -189,7 +184,8 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
             setPickedHorizon(true)
             setHorizon('5m')
           }}
-          title={lightningLeft > 0 ? `Lightning · 5m (${lightningLeft} left)` : 'Lightning · done ✓'}
+          title="Lightning"
+          sub={lightningLeft > 0 ? `5 min · ${lightningLeft} left` : 'done ✓'}
         />
       </View>
 
@@ -348,7 +344,17 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ToggleButton({ active, title, onPress }: { active: boolean; title: string; onPress: () => void }) {
+function ToggleButton({
+  active,
+  title,
+  sub,
+  onPress,
+}: {
+  active: boolean
+  title: string
+  sub: string
+  onPress: () => void
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -356,7 +362,12 @@ function ToggleButton({ active, title, onPress }: { active: boolean; title: stri
       onPress={onPress}
       style={[styles.toggleButton, active && { backgroundColor: theme.card, borderColor: theme.accent }]}
     >
-      <Text style={[styles.toggleText, active && { color: theme.text }]}>{title}</Text>
+      <Text style={[styles.toggleText, active && { color: theme.text }]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[styles.toggleSub, active && { color: theme.accent }]} numberOfLines={1}>
+        {sub}
+      </Text>
     </Pressable>
   )
 }
@@ -365,7 +376,7 @@ const styles = StyleSheet.create({
   screen: { padding: 16, gap: 14, backgroundColor: theme.bg, flexGrow: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: theme.bg },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { color: theme.accent, fontSize: 24, fontWeight: '900' },
+  brand: { color: theme.accent, fontSize: 34, fontWeight: '900' },
   card: {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,
@@ -392,7 +403,8 @@ const styles = StyleSheet.create({
     borderColor: theme.cardBorder,
     alignItems: 'center',
   },
-  toggleText: { color: theme.muted, fontWeight: '700' },
+  toggleText: { color: theme.muted, fontWeight: '800', fontSize: 16 },
+  toggleSub: { color: theme.muted, fontSize: 13, marginTop: 2 },
   question: { color: theme.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 12 },
   text: { color: theme.text, fontSize: 14 },

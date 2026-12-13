@@ -157,7 +157,13 @@ export function ChatScreen({ id }: { id: string }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <View style={styles.header}>
-          <Pressable testID="chat-close" onPress={() => router.back()} hitSlop={12}>
+          <Pressable
+            testID="chat-close"
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={() => router.back()}
+            hitSlop={12}
+          >
             <Text style={styles.headerIcon}>‹</Text>
           </Pressable>
           <View style={{ flex: 1 }}>
@@ -169,7 +175,13 @@ export function ChatScreen({ id }: { id: string }) {
               {c?.text === 'on' ? 'text on' : 'quick chat'}
             </Text>
           </View>
-          <Pressable testID="chat-menu" onPress={menu} hitSlop={12}>
+          <Pressable
+            testID="chat-menu"
+            accessibilityRole="button"
+            accessibilityLabel="Chat options"
+            onPress={menu}
+            hitSlop={12}
+          >
             <Text style={styles.headerIcon}>⋯</Text>
           </Pressable>
         </View>
@@ -273,7 +285,13 @@ export function ChatScreen({ id }: { id: string }) {
               onSubmitEditing={send}
               returnKeyType="send"
             />
-            <Pressable testID="chat-send" onPress={send} style={styles.send}>
+            <Pressable
+              testID="chat-send"
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              onPress={send}
+              style={styles.send}
+            >
               <Text style={styles.sendText}>↑</Text>
             </Pressable>
           </View>
