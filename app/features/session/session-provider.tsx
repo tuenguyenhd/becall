@@ -63,13 +63,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
           signedMessage: fromUint8Array(result.signedMessage),
           signature: fromUint8Array(result.signature),
         }
-        // Coming back from the wallet, the first request can fail before the network is back.
-        // Retry once: a request that never left cannot have used the nonce.
-        const res = await api<VerifyResponse>('/v1/auth/verify', { body }).catch(async (e) => {
-          if (!(e instanceof ApiError) || e.code !== 'offline') throw e
-          await new Promise((r) => setTimeout(r, 1500))
-          return api<VerifyResponse>('/v1/auth/verify', { body })
-        })
+        // Coming back from the wallet the network can be briefly unavailable: retry.
+        // A request that never reached the backend cannot have used the nonce.
+        const res = await api<VerifyResponse>('/v1/auth/verify', { body, retries: 3 })
         await SecureStore.setItemAsync(TOKEN_KEY, res.token)
         queryClient.setQueryData(['me', res.token], res.profile)
         queryClient.setQueryData(['session-token'], res.token)

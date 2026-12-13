@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { theme } from '@/constants/theme'
+import { useSession } from '@/features/session/session-provider'
+import { formatError } from '@/utils/format-error'
+
+export function ConnectScreen() {
+  const { signIn } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.brand}>BeCall</Text>
+      <Text style={styles.tagline}>One market call a day. Find out if you are actually good at it.</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        style={[styles.button, busy && { opacity: 0.6 }]}
+        onPress={async () => {
+          setBusy(true)
+          setError(null)
+          try {
+            await signIn()
+          } catch (e) {
+            setError(formatError(e))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {busy ? <ActivityIndicator color={theme.bg} /> : <Text style={styles.buttonText}>Sign in with Solana</Text>}
+      </Pressable>
+      <Text style={styles.note}>One wallet approval. No transaction, nothing to pay.</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.bg, justifyContent: 'center', padding: 24, gap: 16 },
+  brand: { color: theme.accent, fontSize: 48, fontWeight: '900', textAlign: 'center' },
+  tagline: { color: theme.text, fontSize: 18, textAlign: 'center' },
+  button: {
+    backgroundColor: theme.accent,
+    borderRadius: theme.radius,
+    paddingVertical: 18,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  buttonText: { color: theme.bg, fontSize: 18, fontWeight: '800' },
+  note: { color: theme.muted, fontSize: 13, textAlign: 'center' },
+  error: { color: theme.danger, fontSize: 13, textAlign: 'center' },
+})
