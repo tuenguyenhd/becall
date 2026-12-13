@@ -1,0 +1,159 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { router } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { theme } from '@/constants/theme'
+import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
+import { useSession } from '@/features/session/session-provider'
+import { ellipsify } from '@/utils/ellipsify'
+import { formatError } from '@/utils/format-error'
+
+export const playerName = (p: Player) => p.handle ?? ellipsify(p.wallet)
+
+export function useConnections() {
+  const { token } = useSession()
+  return useQuery({
+    queryKey: ['connections', token],
+    queryFn: () => getConnections(token!),
+    enabled: !!token,
+    refetchInterval: 15_000,
+  })
+}
+
+/** Connected players, duel challenges and chats. */
+export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
+  const { token } = useSession()
+  const qc = useQueryClient()
+  const q = useConnections()
+  const [error, setError] = useState<string | null>(null)
+  const list = q.data?.connections ?? []
+  const invites = q.data?.invites ?? []
+
+  async function answer(id: string, accept: boolean) {
+    if (!token) return
+    try {
+      setError(null)
+      await answerInvite(token, id, accept)
+      void qc.invalidateQueries({ queryKey: ['connections'] })
+      if (accept) {
+        void qc.invalidateQueries({ queryKey: ['duel'] })
+        onDuel()
+      }
+    } catch (e) {
+      setError(formatError(e))
+    }
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.page}
+      refreshControl={
+        <RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={theme.accent} />
+      }
+    >
+      <Text style={styles.title}>Friends</Text>
+      {invites.map((i) => (
+        <View key={i.id} style={[styles.card, { borderColor: theme.accent }]}>
+          <Text style={styles.name}>⚔️ {playerName(i.from)} challenges you</Text>
+          <Text style={styles.muted}>Quick Duel · 3 minutes · Up or Down</Text>
+          <View style={styles.row}>
+            <Pressable testID="invite-accept" onPress={() => answer(i.id, true)} style={[styles.primary, { flex: 1 }]}>
+              <Text style={styles.primaryText}>Accept</Text>
+            </Pressable>
+            <Pressable onPress={() => answer(i.id, false)} style={[styles.secondary, { flex: 1 }]}>
+              <Text style={styles.secondaryText}>Not now</Text>
+            </Pressable>
+          </View>
+        </View>
+      ))}
+      {error ? <Text style={{ color: theme.danger }}>{error}</Text> : null}
+      {list.length === 0 && !q.isLoading ? (
+        <View style={styles.card}>
+          <Text style={styles.name}>No connections yet</Text>
+          <Text style={styles.muted}>
+            After a duel, tap 🤝 Connect. If your opponent taps it too, you&apos;re connected: send quick chat,
+            challenge each other, and turn on text chat if you both want it.
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.card, { paddingVertical: 4 }]}>
+          {list.map((c) => (
+            <Row key={c.id} c={c} />
+          ))}
+        </View>
+      )}
+      <Text style={styles.footnote}>BeCall will never ask for your seed phrase or for SOL.</Text>
+    </ScrollView>
+  )
+}
+
+function Row({ c }: { c: Connection }) {
+  const last = c.lastMessage
+  const preview = last
+    ? `${last.mine ? 'You: ' : ''}${last.kind === 'preset' ? phraseText(last.body) : last.body}`
+    : 'Say hi with quick chat'
+  return (
+    <Pressable
+      testID={`chat-${c.player.wallet.slice(0, 4)}`}
+      onPress={() => router.push(`/chat/${c.id}`)}
+      style={styles.item}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.name}>
+          {playerName(c.player)}
+          <Text style={styles.muted}>
+            {'  '}Lv {c.player.level}
+            {c.player.verifiedSeeker ? ' ✓' : ''}
+            {c.text === 'on' ? '  · text on' : c.text === 'asked_me' ? '  · wants to text' : ''}
+          </Text>
+        </Text>
+        <Text numberOfLines={1} style={styles.muted}>
+          {preview}
+        </Text>
+      </View>
+      {c.unread > 0 ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{c.unread}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { padding: 20, gap: 14 },
+  title: { color: theme.accent, fontSize: 34, fontWeight: '900' },
+  card: {
+    backgroundColor: theme.card,
+    borderColor: theme.cardBorder,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    padding: 16,
+    gap: 10,
+  },
+  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 10 },
+  name: { color: theme.text, fontSize: 17, fontWeight: '800' },
+  muted: { color: theme.muted, fontSize: 14, fontWeight: '400' },
+  row: { flexDirection: 'row', gap: 10 },
+  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  primaryText: { color: theme.bg, fontWeight: '800', fontSize: 16 },
+  secondary: {
+    borderColor: theme.cardBorder,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  secondaryText: { color: theme.text, fontWeight: '700', fontSize: 16 },
+  badge: {
+    backgroundColor: theme.accent,
+    borderRadius: 12,
+    minWidth: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  badgeText: { color: theme.bg, fontWeight: '900', fontSize: 13 },
+  footnote: { color: theme.muted, fontSize: 12, textAlign: 'center' },
+})

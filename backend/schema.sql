@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   win_streak INTEGER NOT NULL DEFAULT 0,
   last_call_day TEXT,
   warmup_done INTEGER NOT NULL DEFAULT 0,
+  text_muted_until INTEGER,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS siws_nonces (
@@ -85,3 +86,34 @@ CREATE TABLE IF NOT EXISTS gecko_turns (wallet TEXT NOT NULL, at INTEGER NOT NUL
 CREATE INDEX IF NOT EXISTS gecko_turns_w ON gecko_turns (wallet, at);
 CREATE TABLE IF NOT EXISTS gecko_log (wallet TEXT NOT NULL, at INTEGER NOT NULL, tool TEXT NOT NULL, input TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS gecko_ip (ip TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, hour));
+-- Connections, quick chat and text chat with consent (17.8, 17.14)
+CREATE TABLE IF NOT EXISTS connections (
+  id TEXT PRIMARY KEY,
+  wallet_a TEXT NOT NULL, wallet_b TEXT NOT NULL,   -- a is the lower address
+  a_requested_at INTEGER, b_requested_at INTEGER,
+  status TEXT NOT NULL,                             -- pending, connected, ended, blocked
+  text_a_at INTEGER, text_b_at INTEGER,             -- text consent; text works only when both are set
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  UNIQUE (wallet_a, wallet_b)
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY, connection_id TEXT NOT NULL, sender TEXT NOT NULL,
+  kind TEXT NOT NULL,                               -- preset, text
+  body TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_conn ON messages (connection_id, created_at);
+CREATE INDEX IF NOT EXISTS messages_sender ON messages (sender, created_at);
+CREATE TABLE IF NOT EXISTS message_reports (
+  id TEXT PRIMARY KEY, message_id TEXT NOT NULL, reporter TEXT NOT NULL, sender TEXT NOT NULL,
+  reason TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (message_id, reporter)
+);
+CREATE TABLE IF NOT EXISTS conversation_seen (connection_id TEXT NOT NULL, wallet TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (connection_id, wallet));
+CREATE TABLE IF NOT EXISTS blocks (blocker TEXT NOT NULL, blocked TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (blocker, blocked));
+CREATE TABLE IF NOT EXISTS user_settings (
+  wallet TEXT PRIMARY KEY, who_can_text TEXT NOT NULL DEFAULT 'connections',
+  who_can_connect TEXT NOT NULL DEFAULT 'matched', rules_agreed_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS duel_invites (
+  id TEXT PRIMARY KEY, from_wallet TEXT NOT NULL, to_wallet TEXT NOT NULL, token_pref TEXT NOT NULL,
+  status TEXT NOT NULL, created_at INTEGER NOT NULL  -- pending, accepted, declined, expired, cancelled
+);

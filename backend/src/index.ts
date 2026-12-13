@@ -19,6 +19,7 @@ import { leaderboard } from './leaderboard'
 import { detectMove, movesToday, openMove } from './moves'
 import * as duel from './duel'
 import * as gecko from './gecko'
+import * as social from './social'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -203,6 +204,13 @@ app.get('/v1/leaderboard', async (c) => {
 
 // ---------- admin (one-off seeding; bearer ADMIN_TOKEN secret) ----------
 
+// Chat reports for review (plan 17.14).
+app.get('/admin/reports', async (c) => {
+  const token = c.env.ADMIN_TOKEN
+  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
+  return c.json(await social.listReports(c.env))
+})
+
 // Read-only probe of Coingecko on-chain endpoints with the server's key (for checking fields).
 app.get('/admin/cg', async (c) => {
   const token = c.env.ADMIN_TOKEN
@@ -283,6 +291,50 @@ app.post('/v1/gecko/chat', async (c) => {
   }
 })
 
+// ---------- Connections and chat ----------
+
+type JsonCtx = { json: (b: unknown, s?: number) => Response }
+const socialRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof social.SocialError) return c.json({ error: 'social', message: e.message }, e.status)
+    throw e
+  }
+}
+const body = async (c: { req: { json: () => Promise<unknown> } }) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
+app.get('/v1/connections', (c) => socialRoute(c, () => social.listConnections(c.env, c.get('wallet'))))
+app.get('/v1/connections/state', (c) => socialRoute(c, () => social.connectState(c.env, c.get('wallet'), c.req.query('wallet') ?? '')))
+app.post('/v1/connections/request', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.requestConnect(c.env, c.get('wallet'), b.wallet))
+})
+app.get('/v1/connections/:id/messages', (c) => socialRoute(c, () => social.getMessages(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/connections/:id/messages', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.sendMessage(c.env, c.get('wallet'), c.req.param('id'), b))
+})
+app.post('/v1/connections/:id/text', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b.allow))
+})
+app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/connections/:id/disconnect', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), false)))
+app.post('/v1/connections/:id/block', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), true)))
+app.post('/v1/messages/:id/report', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.report(c.env, c.get('wallet'), c.req.param('id'), b.reason))
+})
+app.post('/v1/invites/:id', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.answerInvite(c.env, c.get('wallet'), c.req.param('id'), b.accept === true))
+})
+app.get('/v1/settings', async (c) => c.json(social.settingsView(await social.getSettings(c.env, c.get('wallet')))))
+app.post('/v1/settings', async (c) => {
+  const b = await body(c)
+  return c.json(await social.saveSettings(c.env, c.get('wallet'), b))
+})
+
 // Big moves opened in the last 24 hours (open ones first). The app shows open moves and the
 // player's own move calls until they settle.
 app.get('/v1/prompts/live', async (c) => {
@@ -336,7 +388,7 @@ export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (event.cron === '5 0 * * *') {
-      ctx.waitUntil(Promise.all([ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')), gecko.geckoCleanup(env)]))
+      ctx.waitUntil(Promise.all([ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')), gecko.geckoCleanup(env), social.socialCleanup(env)]))
     } else {
       // M4 adds settlement and bot-fill here.
       ctx.waitUntil(

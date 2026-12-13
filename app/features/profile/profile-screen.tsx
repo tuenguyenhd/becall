@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { sideColor, sideLabel, theme } from '@/constants/theme'
 import { listCalls } from '@/features/call/call-api'
 import { useSession } from '@/features/session/session-provider'
+import { PrivacySettings } from '@/features/social/privacy-settings'
 import { api, Profile } from '@/utils/api'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatPrice } from '@/utils/format'
@@ -92,7 +93,14 @@ export function ProfileScreen() {
             </Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.text}>
-                ${c.symbol ?? '?'} · {c.horizon === '24h' ? 'Daily' : c.horizon === '1h' ? 'Big move' : c.horizon === '3m' ? 'Quick Duel' : 'Lightning'}
+                ${c.symbol ?? '?'} ·{' '}
+                {c.horizon === '24h'
+                  ? 'Daily'
+                  : c.horizon === '1h'
+                    ? 'Big move'
+                    : c.horizon === '3m'
+                      ? 'Quick Duel'
+                      : 'Lightning'}
               </Text>
               <Text style={styles.muted}>
                 {new Date(c.calledAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ·{' '}
@@ -118,6 +126,8 @@ export function ProfileScreen() {
           </View>
         ))}
       </View>
+
+      <PrivacySettings />
 
       <Pressable onPress={() => void signOut()} style={{ alignSelf: 'center', padding: 12 }}>
         <Text style={styles.muted}>Sign out {ellipsify(p.wallet)}</Text>

@@ -47,7 +47,7 @@ const root = path.join(__dirname, '..')
  *
  * `scripts` holds this file, so it goes last.
  */
-const deletedPaths = ['app/gecko.tsx', 'components', 'e2e', 'features', 'test', 'utils', 'scripts']
+const deletedPaths = ['app/gecko.tsx', 'app/chat', 'components', 'e2e', 'features', 'test', 'utils', 'scripts']
 
 /**
  * Files the reset writes, overwriting the demo versions where they exist.

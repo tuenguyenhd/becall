@@ -16,6 +16,7 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@scure/bip39": "^2.5.0",
     "@solana-mobile/skr-genesis-token": "^1.0.1",
     "@solana-program/memo": "^0.16.0",
     "@solana-program/system": "^0.16.0",

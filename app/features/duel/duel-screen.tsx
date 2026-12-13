@@ -20,6 +20,7 @@ import {
   getDuelTokens,
 } from '@/features/duel/duel-api'
 import { useSession } from '@/features/session/session-provider'
+import { ConnectButton } from '@/features/social/connect-button'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatCountdown, formatPct, formatPrice } from '@/utils/format'
 import { formatError } from '@/utils/format-error'
@@ -318,6 +319,7 @@ function DuelPanel({
               {d.expDelta ?? 0} EXP
             </Text>
           </View>
+          {!d.opponent.bot ? <ConnectButton wallet={d.opponent.wallet} /> : null}
           <View style={styles.buttons}>
             <Pressable testID="duel-again" onPress={onAgain} style={[styles.primary, { flex: 1 }]}>
               <Text style={styles.primaryText}>Duel again</Text>
