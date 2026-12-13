@@ -4,12 +4,14 @@ import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { ActionSheet, Sheet } from '@/components/action-sheet'
 import { theme } from '@/constants/theme'
 import { playerName } from '@/features/social/friends-screen'
 import {
   block,
   challenge,
   CHAT_RULES,
+  clearChat,
   ChatMessage,
   Conversation,
   disconnect,
@@ -36,6 +38,7 @@ export function ChatScreen({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [showRules, setShowRules] = useState(false)
+  const [sheet, setSheet] = useState<Sheet | null>(null)
   const key = ['chat', id, token]
   const q = useQuery({
     queryKey: key,
@@ -77,49 +80,61 @@ export function ChatScreen({ id }: { id: string }) {
     )
 
   const menu = () =>
-    Alert.alert(c ? playerName(c.player) : 'Player', undefined, [
-      {
-        text: '⚔️ Challenge to a duel',
-        onPress: () =>
-          void run(
-            () => challenge(token!, id),
-            () => setNotice('Challenge sent. It lasts 10 minutes.'),
-          ),
-      },
-      ...(c?.text === 'on' || c?.text === 'waiting'
-        ? [{ text: 'Turn text off', onPress: () => void run(() => setText(token!, id, false)) }]
-        : []),
-      {
-        text: 'Disconnect',
-        onPress: () =>
-          void run(
-            () => disconnect(token!, id),
-            () => router.back(),
-          ),
-      },
-      {
-        text: 'Block',
-        style: 'destructive' as const,
-        onPress: () =>
-          Alert.alert('Block this player?', 'You will not be matched or shown to each other again.', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Block',
-              style: 'destructive',
-              onPress: () =>
-                void run(
-                  () => block(token!, id),
-                  () => router.back(),
-                ),
-            },
-          ]),
-      },
-      { text: 'Close', style: 'cancel' },
-    ])
+    setSheet({
+      title: c ? playerName(c.player) : 'Player',
+      actions: [
+        {
+          text: '⚔️ Challenge to a duel',
+          onPress: () =>
+            void run(
+              () => challenge(token!, id),
+              () => setNotice('Challenge sent. It lasts 10 minutes.'),
+            ),
+        },
+        ...(c?.text === 'on' || c?.text === 'waiting'
+          ? [{ text: 'Turn text off', onPress: () => void run(() => setText(token!, id, false)) }]
+          : []),
+        {
+          text: 'Delete chat (on my side)',
+          onPress: () =>
+            Alert.alert('Delete this chat?', 'Messages are removed for you. They stay on the other side.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete', style: 'destructive', onPress: () => void run(() => clearChat(token!, id)) },
+            ]),
+        },
+        {
+          text: 'Disconnect',
+          onPress: () =>
+            void run(
+              () => disconnect(token!, id),
+              () => router.back(),
+            ),
+        },
+        {
+          text: 'Block',
+          destructive: true,
+          onPress: () =>
+            Alert.alert('Block this player?', 'You will not be matched or shown to each other again.', [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Block',
+                style: 'destructive',
+                onPress: () =>
+                  void run(
+                    () => block(token!, id),
+                    () => router.back(),
+                  ),
+              },
+            ]),
+        },
+      ],
+    })
 
   const report = (m: ChatMessage) =>
-    Alert.alert('Report this message?', 'It will be hidden for you and sent for review.', [
-      ...['scam', 'harassment', 'spam', 'other'].map((r) => ({
+    setSheet({
+      title: 'Report this message?',
+      message: 'It will be hidden for you and sent for review.',
+      actions: ['scam', 'harassment', 'spam', 'other'].map((r) => ({
         text: r[0].toUpperCase() + r.slice(1),
         onPress: () =>
           void run(
@@ -127,8 +142,7 @@ export function ChatScreen({ id }: { id: string }) {
             () => void q.refetch(),
           ),
       })),
-      { text: 'Cancel', style: 'cancel' as const },
-    ])
+    })
 
   const send = () => {
     const t = input.trim()
@@ -149,8 +163,10 @@ export function ChatScreen({ id }: { id: string }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>{c ? playerName(c.player) : ' '}</Text>
             <Text style={styles.muted}>
-              {c ? `Lv ${c.player.level}${c.player.verifiedSeeker ? ' · Seeker ✓' : ''}` : ''}
-              {c?.text === 'on' ? ' · text on' : ' · quick chat'}
+              {c && c.player.level !== null
+                ? `Lv ${c.player.level}${c.player.verifiedSeeker ? ' · Seeker ✓' : ''} · `
+                : ''}
+              {c?.text === 'on' ? 'text on' : 'quick chat'}
             </Text>
           </View>
           <Pressable testID="chat-menu" onPress={menu} hitSlop={12}>
@@ -269,6 +285,7 @@ export function ChatScreen({ id }: { id: string }) {
           </Pressable>
         ) : null}
       </KeyboardAvoidingView>
+      <ActionSheet sheet={sheet} onClose={() => setSheet(null)} />
     </SafeAreaView>
   )
 }

@@ -36,6 +36,15 @@ export function PrivacySettings() {
         ]}
         onPick={(v) => void save({ whoCanText: v as Settings['whoCanText'] })}
       />
+      <Choice
+        label="Show my level and Seeker badge to opponents"
+        value={s.showLevel ? 'on' : 'off'}
+        options={[
+          ['on', 'On'],
+          ['off', 'Off'],
+        ]}
+        onPick={(v) => void save({ showLevel: v === 'on' })}
+      />
       <Text style={styles.muted}>
         Text chat needs both players to allow it, in each chat. Turning it to Nobody switches text off everywhere.
       </Text>

@@ -102,7 +102,7 @@ function Row({ c }: { c: Connection }) {
         <Text style={styles.name}>
           {playerName(c.player)}
           <Text style={styles.muted}>
-            {'  '}Lv {c.player.level}
+            {c.player.level !== null ? `  Lv ${c.player.level}` : ''}
             {c.player.verifiedSeeker ? ' ✓' : ''}
             {c.text === 'on' ? '  · text on' : c.text === 'asked_me' ? '  · wants to text' : ''}
           </Text>

@@ -296,17 +296,17 @@ export async function describeCall(env: Env, call: CallRow) {
     opponent = { bot: true, name: 'Gecko Bot', side: call.side === 'UP' ? 'DOWN' : 'UP' }
   } else if (call.opponent_call_id) {
     const o = await env.DB.prepare(
-      `SELECT c.side, u.wallet, u.handle, u.exp, u.verified_seeker FROM calls c JOIN users u ON u.wallet = c.wallet WHERE c.id = ?`,
+      `SELECT c.side, u.wallet, u.handle, u.exp, u.verified_seeker, u.show_level FROM calls c JOIN users u ON u.wallet = c.wallet WHERE c.id = ?`,
     )
       .bind(call.opponent_call_id)
-      .first<{ side: Side; wallet: string; handle: string | null; exp: number; verified_seeker: number }>()
+      .first<{ side: Side; wallet: string; handle: string | null; exp: number; verified_seeker: number; show_level: number }>()
     if (o)
       opponent = {
         bot: false,
         wallet: o.wallet,
         handle: o.handle,
-        level: levelOf(o.exp),
-        verifiedSeeker: o.verified_seeker === 1,
+        level: o.show_level ? levelOf(o.exp) : null,
+        verifiedSeeker: !!o.show_level && o.verified_seeker === 1,
         side: o.side,
       }
   }

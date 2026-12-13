@@ -3,7 +3,7 @@ import { api } from '@/utils/api'
 export interface Player {
   wallet: string
   handle: string | null
-  level: number
+  level: number | null // null: the player hides it
   verifiedSeeker: boolean
 }
 /** off: nobody asked · asked_me: they want to text · waiting: I asked · on: both allowed */
@@ -39,6 +39,7 @@ export interface Settings {
   whoCanText: 'connections' | 'nobody'
   whoCanConnect: 'matched' | 'nobody'
   rulesAgreed: boolean
+  showLevel: boolean
 }
 export type ConnectState = 'none' | 'requested' | 'connected' | 'unavailable'
 
@@ -93,6 +94,8 @@ export const block = (token: string, id: string) =>
   api<{ ok: true }>(`/v1/connections/${id}/block`, { token, body: {} })
 export const reportMessage = (token: string, id: string, reason: string) =>
   api<{ ok: true }>(`/v1/messages/${id}/report`, { token, body: { reason } })
+export const clearChat = (token: string, id: string) =>
+  api<Conversation>(`/v1/connections/${id}/clear`, { token, body: {} })
 export const answerInvite = (token: string, id: string, accept: boolean) =>
   api<unknown>(`/v1/invites/${id}`, { token, body: { accept } })
 export const getSettings = (token: string) => api<Settings>('/v1/settings', { token })

@@ -8,7 +8,7 @@ export interface DuelToken {
 }
 export type DuelOpponent =
   | { bot: true; name: string; rule: string }
-  | { bot: false; wallet: string; handle: string | null; level: number; verifiedSeeker: boolean }
+  | { bot: false; wallet: string; handle: string | null; level: number | null; verifiedSeeker: boolean }
 export interface DuelView {
   id: string
   symbol: string

@@ -69,6 +69,20 @@ check('B sees 1 unread', unread.connections?.[0]?.unread === 1)
 const bad = await call(`/v1/connections/${id}/messages`, { token: B.token, body: { phraseId: 'free text' } })
 check('unknown phrase rejected', bad.status === 400)
 
+// Hide level: B sees A without level or badge.
+await call('/v1/settings', { token: A.token, body: { showLevel: false } })
+const hid = (await call('/v1/connections', { token: B.token })).body.connections[0].player
+check('A hides level from B', hid.level === null && hid.verifiedSeeker === false)
+const st = (await call('/v1/settings', { token: A.token })).body
+check('settings report showLevel off', st.showLevel === false)
+await call('/v1/settings', { token: A.token, body: { showLevel: true } })
+
+// Delete conversation on my side only.
+const cl = await call(`/v1/connections/${id}/clear`, { token: B.token, body: {} })
+check('B clears the chat on their side', cl.body.messages?.length === 0)
+const aStill = (await call(`/v1/connections/${id}/messages`, { token: A.token })).body
+check('A still has the messages', aStill.messages.length === 1)
+
 // Text is off until both allow it.
 const t0 = await call(`/v1/connections/${id}/messages`, { token: B.token, body: { text: 'hello' } })
 check('text refused while off', t0.status === 403, t0.body.message)

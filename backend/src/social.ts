@@ -59,6 +59,8 @@ export async function saveSettings(env: Env, wallet: string, body: Record<string
   const text = body.whoCanText === 'nobody' || body.whoCanText === 'connections' ? body.whoCanText : cur.who_can_text
   const conn = body.whoCanConnect === 'nobody' || body.whoCanConnect === 'matched' ? body.whoCanConnect : cur.who_can_connect
   const agreed = body.agreeRules === true ? nowSec() : cur.rules_agreed_at
+  if (typeof body.showLevel === 'boolean')
+    await env.DB.prepare('UPDATE users SET show_level = ? WHERE wallet = ?').bind(body.showLevel ? 1 : 0, wallet).run()
   await env.DB.prepare(
     `INSERT INTO user_settings (wallet, who_can_text, who_can_connect, rules_agreed_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (wallet) DO UPDATE SET who_can_text = excluded.who_can_text, who_can_connect = excluded.who_can_connect,
@@ -72,14 +74,19 @@ export async function saveSettings(env: Env, wallet: string, body: Record<string
       env.DB.prepare('UPDATE connections SET text_a_at = NULL WHERE wallet_a = ?').bind(wallet),
       env.DB.prepare('UPDATE connections SET text_b_at = NULL WHERE wallet_b = ?').bind(wallet),
     ])
-  return settingsView(await getSettings(env, wallet))
+  return settingsView(env, wallet)
 }
 
-export const settingsView = (s: Settings) => ({
-  whoCanText: s.who_can_text,
-  whoCanConnect: s.who_can_connect,
-  rulesAgreed: !!s.rules_agreed_at,
-})
+export async function settingsView(env: Env, wallet: string) {
+  const s = await getSettings(env, wallet)
+  const u = await env.DB.prepare('SELECT show_level FROM users WHERE wallet = ?').bind(wallet).first<{ show_level: number }>()
+  return {
+    whoCanText: s.who_can_text,
+    whoCanConnect: s.who_can_connect,
+    rulesAgreed: !!s.rules_agreed_at,
+    showLevel: u?.show_level !== 0,
+  }
+}
 
 async function isBlocked(env: Env, x: string, y: string) {
   const r = await env.DB.prepare('SELECT 1 FROM blocks WHERE (blocker = ? AND blocked = ?) OR (blocker = ? AND blocked = ?)')
@@ -163,18 +170,19 @@ export async function requestConnect(env: Env, wallet: string, them: unknown) {
   return { state: 'requested' as const }
 }
 
-const PLAYER = 'SELECT wallet, handle, exp, verified_seeker FROM users WHERE wallet = ?'
+const PLAYER = 'SELECT wallet, handle, exp, verified_seeker, show_level FROM users WHERE wallet = ?'
 interface PlayerRow {
   wallet: string
   handle: string | null
   exp: number
   verified_seeker: number
+  show_level: number
 }
 const playerView = (p: PlayerRow | null, wallet: string) => ({
   wallet,
   handle: p?.handle ?? null,
-  level: levelOf(p?.exp ?? 0),
-  verifiedSeeker: p?.verified_seeker === 1,
+  level: p?.show_level === 0 ? null : levelOf(p?.exp ?? 0),
+  verifiedSeeker: p?.show_level !== 0 && p?.verified_seeker === 1,
 })
 
 function textState(c: Conn, wallet: string) {
@@ -195,9 +203,11 @@ export async function listConnections(env: Env, wallet: string) {
     const them = other(c, wallet)
     const p = await env.DB.prepare(PLAYER).bind(them).first<PlayerRow>()
     const last = await env.DB.prepare(
-      'SELECT sender, kind, body, created_at FROM messages WHERE connection_id = ? ORDER BY created_at DESC LIMIT 1',
+      `SELECT sender, kind, body, created_at FROM messages WHERE connection_id = ?
+         AND created_at > COALESCE((SELECT cleared_at FROM conversation_seen WHERE connection_id = ? AND wallet = ?), 0)
+       ORDER BY created_at DESC LIMIT 1`,
     )
-      .bind(c.id)
+      .bind(c.id, c.id, wallet)
       .first<{ sender: string; kind: string; body: string; created_at: number }>()
     const seen = await env.DB.prepare('SELECT seen_at FROM conversation_seen WHERE connection_id = ? AND wallet = ?')
       .bind(c.id, wallet)
@@ -226,9 +236,10 @@ export async function getMessages(env: Env, wallet: string, id: string) {
   const { results } = await env.DB.prepare(
     `SELECT m.id, m.sender, m.kind, m.body, m.created_at FROM messages m
      WHERE m.connection_id = ? AND NOT EXISTS (SELECT 1 FROM message_reports r WHERE r.message_id = m.id AND r.reporter = ?)
+       AND m.created_at > COALESCE((SELECT cleared_at FROM conversation_seen WHERE connection_id = ? AND wallet = ?), 0)
      ORDER BY m.created_at DESC LIMIT 100`,
   )
-    .bind(id, wallet)
+    .bind(id, wallet, id, wallet)
     .all<{ id: string; sender: string; kind: string; body: string; created_at: number }>()
   await env.DB.prepare(
     `INSERT INTO conversation_seen (connection_id, wallet, seen_at) VALUES (?, ?, ?)
@@ -319,6 +330,19 @@ export async function setText(env: Env, wallet: string, id: string, allow: unkno
     // Either player switching text off ends it for both; asking again starts over.
     await env.DB.prepare('UPDATE connections SET text_a_at = NULL, text_b_at = NULL WHERE id = ?').bind(c.id).run()
   }
+  return getMessages(env, wallet, id)
+}
+
+/** Deletes the conversation on the caller's side only; the other player keeps theirs. */
+export async function clearConversation(env: Env, wallet: string, id: string) {
+  await connById(env, id, wallet)
+  const t = nowSec()
+  await env.DB.prepare(
+    `INSERT INTO conversation_seen (connection_id, wallet, seen_at, cleared_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (connection_id, wallet) DO UPDATE SET seen_at = excluded.seen_at, cleared_at = excluded.cleared_at`,
+  )
+    .bind(id, wallet, t, t)
+    .run()
   return getMessages(env, wallet, id)
 }
 

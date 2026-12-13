@@ -430,9 +430,9 @@ async function duelView(env: Env, d: DuelRow, wallet: string) {
   const them: 'a' | 'b' = me === 'a' ? 'b' : 'a'
   const oppWallet = me === 'a' ? d.wallet_b : d.wallet_a
   const opp = oppWallet
-    ? await env.DB.prepare('SELECT wallet, handle, exp, verified_seeker FROM users WHERE wallet = ?')
+    ? await env.DB.prepare('SELECT wallet, handle, exp, verified_seeker, show_level FROM users WHERE wallet = ?')
         .bind(oppWallet)
-        .first<{ wallet: string; handle: string | null; exp: number; verified_seeker: number }>()
+        .first<{ wallet: string; handle: string | null; exp: number; verified_seeker: number; show_level: number }>()
     : null
   const revealed = !!d.started_at || !!d.winner
   const state = d.winner ? 'settled' : d.started_at ? 'live' : 'picking'
@@ -445,7 +445,13 @@ async function duelView(env: Env, d: DuelRow, wallet: string) {
       tokenAddress: d.token_address,
       imageUrl: d.image_url,
       opponent: opp
-        ? { bot: false, wallet: opp.wallet, handle: opp.handle, level: levelOf(opp.exp), verifiedSeeker: opp.verified_seeker === 1 }
+        ? {
+            bot: false,
+            wallet: opp.wallet,
+            handle: opp.handle,
+            level: opp.show_level ? levelOf(opp.exp) : null,
+            verifiedSeeker: !!opp.show_level && opp.verified_seeker === 1,
+          }
         : { bot: true, name: 'Gecko Bot', rule: 'follows the last 15-minute move' },
       pickDeadline: d.pick_deadline - PICK_GRACE,
       you: pickOf(d, me),

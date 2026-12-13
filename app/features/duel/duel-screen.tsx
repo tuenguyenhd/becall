@@ -186,7 +186,7 @@ function Opponent({ d }: { d: DuelView }) {
         ) : (
           <Text style={styles.muted}>
             {' '}
-            · Lv {o.level}
+            {o.level !== null ? ` · Lv ${o.level}` : ''}
             {o.verifiedSeeker ? ' ✓' : ''}
           </Text>
         )}

@@ -39,7 +39,7 @@ export interface Prepared {
 
 export type Opponent =
   | { bot: true; name: string; side: Side }
-  | { bot: false; wallet: string; handle: string | null; level: number; verifiedSeeker: boolean; side: Side }
+  | { bot: false; wallet: string; handle: string | null; level: number | null; verifiedSeeker: boolean; side: Side }
 
 export interface CallView {
   id: string

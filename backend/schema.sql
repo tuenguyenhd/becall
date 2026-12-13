@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   last_call_day TEXT,
   warmup_done INTEGER NOT NULL DEFAULT 0,
   text_muted_until INTEGER,
+  show_level INTEGER NOT NULL DEFAULT 1,           -- show level and Seeker badge to opponents
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS siws_nonces (
@@ -107,7 +108,7 @@ CREATE TABLE IF NOT EXISTS message_reports (
   id TEXT PRIMARY KEY, message_id TEXT NOT NULL, reporter TEXT NOT NULL, sender TEXT NOT NULL,
   reason TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (message_id, reporter)
 );
-CREATE TABLE IF NOT EXISTS conversation_seen (connection_id TEXT NOT NULL, wallet TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (connection_id, wallet));
+CREATE TABLE IF NOT EXISTS conversation_seen (connection_id TEXT NOT NULL, wallet TEXT NOT NULL, seen_at INTEGER NOT NULL, cleared_at INTEGER, PRIMARY KEY (connection_id, wallet));
 CREATE TABLE IF NOT EXISTS blocks (blocker TEXT NOT NULL, blocked TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (blocker, blocked));
 CREATE TABLE IF NOT EXISTS user_settings (
   wallet TEXT PRIMARY KEY, who_can_text TEXT NOT NULL DEFAULT 'connections',

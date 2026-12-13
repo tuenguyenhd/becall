@@ -318,6 +318,7 @@ app.post('/v1/connections/:id/text', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b.allow))
 })
+app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/disconnect', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), false)))
 app.post('/v1/connections/:id/block', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), true)))
@@ -329,7 +330,7 @@ app.post('/v1/invites/:id', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => social.answerInvite(c.env, c.get('wallet'), c.req.param('id'), b.accept === true))
 })
-app.get('/v1/settings', async (c) => c.json(social.settingsView(await social.getSettings(c.env, c.get('wallet')))))
+app.get('/v1/settings', async (c) => c.json(await social.settingsView(c.env, c.get('wallet'))))
 app.post('/v1/settings', async (c) => {
   const b = await body(c)
   return c.json(await social.saveSettings(c.env, c.get('wallet'), b))
