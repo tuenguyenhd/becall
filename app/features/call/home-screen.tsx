@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Attribution } from '@/components/attribution'
 import { CrowdBar } from '@/components/crowd-bar'
+import { GeckoIcon } from '@/components/gecko-icon'
 import { HoldButton } from '@/components/hold-button'
 import { PriceChart } from '@/components/price-chart'
 import { sideColor, sideLabel, theme } from '@/constants/theme'
@@ -201,7 +202,7 @@ function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: str
     void queryClient.invalidateQueries({ queryKey: ['calls'] })
   }, [settled, c.result, queryClient])
   const opp = c.opponent
-  const oppName = opp ? (opp.bot ? `🦎 ${opp.name}` : (opp.handle ?? ellipsify(opp.wallet))) : null
+  const oppName = opp ? (opp.bot ? opp.name : (opp.handle ?? ellipsify(opp.wallet))) : null
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>
@@ -220,13 +221,16 @@ function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: str
       )}
       <CrowdBar up={c.crowd.up} down={c.crowd.down} />
       {!settled ? (
-        <Text style={styles.text}>
-          {opp
-            ? opp.bot
-              ? `Matched against ${oppName} (bot), calling ${sideLabel(opp.side)}`
-              : `Matched against ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''}, calling ${sideLabel(opp.side)}`
-            : 'Looking for someone on the other side…'}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {opp?.bot ? <GeckoIcon size={28} /> : null}
+          <Text style={[styles.text, { flex: 1 }]}>
+            {opp
+              ? opp.bot
+                ? `Matched against ${oppName} (bot), calling ${sideLabel(opp.side)}`
+                : `Matched against ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''}, calling ${sideLabel(opp.side)}`
+              : 'Looking for someone on the other side…'}
+          </Text>
+        </View>
       ) : null}
       <RecordLine c={c} />
     </View>

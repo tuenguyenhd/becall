@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(0.0 0.0) scale(1.0)">  <!-- BeCall mark: Up (sky blue) and Down (amber) triangles, offset like a call being made. -->
+  <path d="M300 520 L470 230 L640 520 Z" fill="#36c2f2" stroke="#36c2f2" stroke-width="56" stroke-linejoin="round"/>
+  <path d="M384 504 L554 794 L724 504 Z" fill="#ff9f43" stroke="#ff9f43" stroke-width="56" stroke-linejoin="round"/>
+  <circle cx="744" cy="300" r="44" fill="#c3f53c"/>
+</g></svg>

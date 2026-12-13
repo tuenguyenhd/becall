@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- BeCall's Gecko: original top-down gecko. Body in BeCall lime. -->
+  <g fill="none" stroke="#c3f53c" stroke-linecap="round" stroke-linejoin="round">
+    <!-- tail: curls to the right -->
+    <path d="M64 84 C64 100 60 110 70 116 C80 121 90 114 86 106 C83 100 76 103 78 108" stroke-width="9"/>
+    <!-- legs -->
+    <path d="M57 50 L40 40 L34 30" stroke-width="7"/>
+    <path d="M71 50 L88 40 L94 30" stroke-width="7"/>
+    <path d="M57 76 L40 86 L34 96" stroke-width="7"/>
+    <path d="M71 76 L88 86 L94 96" stroke-width="7"/>
+  </g>
+  <g fill="#c3f53c">
+    <!-- toe pads -->
+    <circle cx="34" cy="29" r="5.5"/><circle cx="94" cy="29" r="5.5"/>
+    <circle cx="34" cy="97" r="5.5"/><circle cx="94" cy="97" r="5.5"/>
+    <!-- body and head -->
+    <ellipse cx="64" cy="63" rx="12" ry="24"/>
+    <ellipse cx="64" cy="30" rx="14" ry="15"/>
+  </g>
+  <!-- eyes -->
+  <circle cx="56.5" cy="24" r="5" fill="#0d0f14"/><circle cx="71.5" cy="24" r="5" fill="#0d0f14"/>
+  <circle cx="57.8" cy="22.6" r="1.7" fill="#f2f4f8"/><circle cx="72.8" cy="22.6" r="1.7" fill="#f2f4f8"/>
+  <!-- back spots -->
+  <g fill="#0d0f14" opacity="0.35"><circle cx="64" cy="52" r="3"/><circle cx="64" cy="64" r="3.4"/><circle cx="64" cy="76" r="2.6"/></g>
+</svg>

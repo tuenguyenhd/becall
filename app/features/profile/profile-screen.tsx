@@ -7,6 +7,7 @@ import { useSession } from '@/features/session/session-provider'
 import { api, Profile } from '@/utils/api'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatPrice } from '@/utils/format'
+import { formatError } from '@/utils/format-error'
 
 /** EXP needed for a level: level = floor(sqrt(exp / 100)) + 1, so level L starts at (L-1)^2 x 100. */
 export const levelStart = (level: number) => (level - 1) ** 2 * 100
@@ -73,7 +74,11 @@ export function ProfileScreen() {
 
       <View style={styles.card}>
         <Text style={styles.title}>History</Text>
-        {!calls.data?.calls.length ? <Text style={styles.muted}>No calls yet.</Text> : null}
+        {calls.isError && !calls.data ? (
+          <Text style={{ color: theme.danger }}>{formatError(calls.error)}</Text>
+        ) : calls.data && !calls.data.calls.length ? (
+          <Text style={styles.muted}>No calls yet.</Text>
+        ) : null}
         {calls.data?.calls.map((c) => (
           <View key={c.id} style={styles.histRow}>
             <Text style={[styles.text, { color: sideColor(c.side), width: 86 }]}>

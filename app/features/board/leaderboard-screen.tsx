@@ -6,6 +6,7 @@ import { useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatCountdown } from '@/utils/format'
+import { formatError } from '@/utils/format-error'
 
 type Scope = 'week' | 'all' | 'verified'
 interface Board {
@@ -36,6 +37,7 @@ export function LeaderboardScreen() {
     queryFn: () => api<Board>(`/v1/leaderboard?scope=${scope}`, { token: token! }),
     enabled: !!token,
     refetchInterval: 60_000,
+    retry: 1,
   })
   const b = q.data
   return (
@@ -71,21 +73,24 @@ export function LeaderboardScreen() {
         <Text style={styles.muted}>Make a call to get on this board.</Text>
       ) : null}
       {q.isLoading ? <ActivityIndicator color={theme.accent} /> : null}
-      <View style={styles.card}>
-        {b && !b.rows.length ? <Text style={styles.muted}>Nobody yet. Be the first.</Text> : null}
-        {b?.rows.map((r) => (
-          <View key={r.wallet} style={[styles.row, r.you && styles.rowYou]}>
-            <Text style={[styles.rank, r.rank <= 3 && { color: theme.accent }]}>{r.rank}</Text>
-            <Text style={styles.name} numberOfLines={1}>
-              {r.handle ?? ellipsify(r.wallet)}
-              {r.verifiedSeeker ? <Text style={{ color: theme.accent }}> ✓</Text> : null}
-              {r.you ? <Text style={styles.muted}> (you)</Text> : null}
-            </Text>
-            <Text style={styles.muted}>Lv {r.level}</Text>
-            <Text style={styles.score}>{r.score}</Text>
-          </View>
-        ))}
-      </View>
+      {q.isError && !b ? <Text style={{ color: theme.danger }}>{formatError(q.error)} Pull down to retry.</Text> : null}
+      {b ? (
+        <View style={styles.card}>
+          {!b.rows.length ? <Text style={styles.muted}>Nobody yet. Be the first.</Text> : null}
+          {b.rows.map((r) => (
+            <View key={r.wallet} style={[styles.row, r.you && styles.rowYou]}>
+              <Text style={[styles.rank, r.rank <= 3 && { color: theme.accent }]}>{r.rank}</Text>
+              <Text style={styles.name} numberOfLines={1}>
+                {r.handle ?? ellipsify(r.wallet)}
+                {r.verifiedSeeker ? <Text style={{ color: theme.accent }}> ✓</Text> : null}
+                {r.you ? <Text style={styles.muted}> (you)</Text> : null}
+              </Text>
+              <Text style={styles.muted}>Lv {r.level}</Text>
+              <Text style={styles.score}>{r.score}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </ScrollView>
   )
 }

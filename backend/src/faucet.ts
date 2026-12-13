@@ -17,8 +17,8 @@ import {
 } from '@solana/kit'
 import { devnetRpcUrl, Env, utcDay } from './env'
 
-export const TOP_UP_LAMPORTS = 20_000_000n // 0.02 SOL
-export const TOP_UP_BELOW = 5_000_000n // 0.005 SOL
+export const TOP_UP_LAMPORTS = 5_000_000n // 0.005 SOL: ~1,000 memo transactions at 5,000 lamports each
+export const TOP_UP_BELOW = 1_000_000n // 0.001 SOL
 
 /** FAUCET_SECRET_KEY: 64-byte keypair as a JSON array (solana-keygen format) or base58. */
 export async function faucetSigner(env: Env) {
@@ -30,7 +30,7 @@ export async function faucetSigner(env: Env) {
 
 export type TopUp = { status: 'sent'; signature: string } | { status: 'skipped'; reason: string } | { status: 'failed'; reason: string }
 
-/** Sends 0.02 devnet SOL if the wallet is under 0.005 SOL and has not been topped up today. */
+/** Sends 0.005 devnet SOL if the wallet is under 0.001 SOL and has not been topped up today. */
 export async function topUp(env: Env, wallet: string): Promise<TopUp> {
   const signer = await faucetSigner(env)
   if (!signer) return { status: 'skipped', reason: 'faucet not configured' }
