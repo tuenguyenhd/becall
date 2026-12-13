@@ -124,11 +124,50 @@ export const tokenInfo = (env: Env, address: string) =>
   get<TokenInfoResponse>(env, `/networks/solana/tokens/${address}/info`, 10 * 60)
 
 /** Live price. `fresh` skips the cache: required for p0 and p1. */
+interface PoolPriceResponse {
+  data: {
+    attributes: {
+      base_token_price_usd: string | null
+      quote_token_price_usd: string | null
+      price_change_percentage?: Record<string, string | null>
+    }
+    relationships: { base_token: Rel; quote_token: Rel }
+  }
+}
+
+/** Deepest pool for a token (the first of Coingecko's top pools). Cached an hour. */
+async function topPool(env: Env, address: string) {
+  const t = await get<TokenResponse>(env, `/networks/solana/tokens/${address}?include=top_pools`, 60 * 60)
+  const id = t.data.relationships?.top_pools?.data[0]?.id
+  return id ? stripNetwork(id) : null
+}
+
+/**
+ * Live USD price of a token. Read from its deepest pool: Coingecko's token-level price (simple and
+ * token endpoints) can stay frozen for minutes on busy tokens (SOL was unchanged for 2+ minutes on
+ * 13 Dec while its pools moved), which turned 3- and 5-minute calls into false draws.
+ * Falls back to the token-level price when the pool read fails.
+ */
 export async function tokenPrice(env: Env, address: string, fresh = false) {
+  const ttl = fresh ? 0 : 15
+  try {
+    const pool = await topPool(env, address)
+    if (pool) {
+      const r = await get<PoolPriceResponse>(env, `/networks/solana/pools/${pool}`, ttl)
+      const a = r.data.attributes
+      const isBase = r.data.relationships.base_token.data.id === `solana_${address}`
+      const price = num(isBase ? a.base_token_price_usd : a.quote_token_price_usd)
+      // The pool's 24h change is for its base token; for a quote-side token it does not apply.
+      const change24h = isBase ? num(a.price_change_percentage?.h24 ?? null) : null
+      if (price !== null && price > 0) return { price, change24h }
+    }
+  } catch (e) {
+    console.warn('pool price failed, using token price', address, e)
+  }
   const res = await get<SimplePriceResponse>(
     env,
     `/simple/networks/solana/token_price/${address}?include_24hr_price_change=true`,
-    fresh ? 0 : 15,
+    ttl,
   )
   const a = res.data.attributes
   const price = num(a.token_prices[address])
