@@ -12,7 +12,8 @@ const PRO_ONCHAIN = 'https://pro-api.coingecko.com/api/v3/onchain'
 const PUBLIC_ONCHAIN = 'https://api.geckoterminal.com/api/v2'
 
 export type CgSource = 'pro' | 'public'
-export const cgSource = (env: Env): CgSource => (env.COINGECKO_API_KEY ? 'pro' : 'public')
+const apiKey = (env: Env) => env.COINGECKO_API_KEY || env.COIN_GK_K
+export const cgSource = (env: Env): CgSource => (apiKey(env) ? 'pro' : 'public')
 
 export class CoingeckoError extends Error {
   constructor(
@@ -26,7 +27,7 @@ export class CoingeckoError extends Error {
 async function getRaw(env: Env, path: string): Promise<unknown> {
   const pro = cgSource(env) === 'pro'
   const headers: Record<string, string> = { accept: 'application/json' }
-  if (pro) headers['x-cg-pro-api-key'] = env.COINGECKO_API_KEY!
+  if (pro) headers['x-cg-pro-api-key'] = apiKey(env)!
   const res = await fetch((pro ? PRO_ONCHAIN : PUBLIC_ONCHAIN) + path, { headers })
   if (!res.ok) throw new CoingeckoError(res.status, path)
   return res.json()

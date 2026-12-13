@@ -1,4 +1,4 @@
 # Names only. Real values: `wrangler secret put <NAME>` (or Cloudflare dashboard > Worker > Settings > Variables and Secrets).
-COINGECKO_API_KEY=
+COINGECKO_API_KEY=   # or COIN_GK_K (name used in the deployed Worker)
 SESSION_SECRET=
 FAUCET_SECRET_KEY=

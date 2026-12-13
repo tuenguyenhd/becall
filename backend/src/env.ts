@@ -5,6 +5,8 @@ export interface Env {
   DEVNET_RPC_URL: string
   // Secrets (wrangler secret put / dashboard). Optional until set.
   COINGECKO_API_KEY?: string
+  /** Same key under the name it was saved with in the Cloudflare dashboard. */
+  COIN_GK_K?: string
   SESSION_SECRET?: string
   FAUCET_SECRET_KEY?: string
 }
