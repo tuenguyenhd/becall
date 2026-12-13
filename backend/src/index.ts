@@ -7,11 +7,16 @@ import { getAddMemoInstruction } from '@solana-program/memo'
 import { ATTRIBUTION, cgSource, CoingeckoError } from './coingecko'
 import { devnetRpcUrl, Env, mainnetRpcUrl, nowSec, utcDay } from './env'
 import { buildCard, ensurePrompt } from './prompts'
+import { issueSignIn, SignInBody, verifySignInBody } from './auth'
+import { createSession, readSession } from './session'
+import { applySeekerStatus, checkSeeker } from './seeker'
+import { faucetBalance, topUp } from './faucet'
+import { getProfile, upsertUser } from './users'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
 
-const app = new Hono<{ Bindings: Env }>()
+const app = new Hono<{ Bindings: Env; Variables: { wallet: string } }>()
 app.use('*', cors())
 
 app.onError((err, c) => {
@@ -65,13 +70,60 @@ app.get('/health', async (c) => {
       solana.devnetRpc = { ok: false, error: String(e) }
     }
   }
+  const faucet = await faucetBalance(env).catch((e) => ({ error: String(e).slice(0, 120) }))
   return c.json({
     ok: db?.ok === 1,
+    sessions: Boolean(env.SESSION_SECRET),
+    faucet,
     time: nowSec(),
     coingecko: cgSource(env),
     cron: Object.fromEntries(cron.results.map((r) => [r.name, r.ran_at])),
     solana,
   })
+})
+
+// ---------- auth ----------
+
+app.get('/v1/auth/nonce', async (c) => c.json(await issueSignIn(c.env)))
+
+app.post('/v1/auth/verify', async (c) => {
+  const body = await c.req.json<SignInBody>().catch(() => null)
+  const res = await verifySignInBody(c.env, body as SignInBody)
+  if (!res.ok) return c.json({ error: 'sign_in_failed', message: res.reason }, 401)
+  const wallet = res.wallet
+  await upsertUser(c.env, wallet)
+  // The Seeker check never blocks sign-in: a failed RPC leaves the badge unchanged.
+  const [seeker, faucet] = await Promise.all([checkSeeker(c.env, wallet), topUp(c.env, wallet)])
+  await applySeekerStatus(c.env, wallet, seeker)
+  return c.json({
+    token: await createSession(c.env, wallet),
+    profile: await getProfile(c.env, wallet),
+    seekerChecked: seeker.checked,
+    faucet,
+  })
+})
+
+// Everything under /v1 except auth and the prompt needs a session.
+app.use('/v1/*', async (c, next) => {
+  const path = c.req.path
+  if (path.startsWith('/v1/auth/') || path === '/v1/prompt/today') return next()
+  const wallet = await readSession(c.env, c.req.header('authorization')?.replace(/^Bearer\s+/i, ''))
+  if (!wallet) return c.json({ error: 'unauthorized' }, 401)
+  c.set('wallet', wallet)
+  return next()
+})
+
+app.get('/v1/me', async (c) => {
+  const profile = await getProfile(c.env, c.get('wallet'))
+  if (!profile) return c.json({ error: 'unauthorized' }, 401)
+  return c.json(profile)
+})
+
+app.post('/v1/me/refresh-seeker', async (c) => {
+  const wallet = c.get('wallet')
+  const seeker = await checkSeeker(c.env, wallet)
+  await applySeekerStatus(c.env, wallet, seeker)
+  return c.json({ seekerChecked: seeker.checked, profile: await getProfile(c.env, wallet) })
 })
 
 app.get('/v1/prompt/today', async (c) => {

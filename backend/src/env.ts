@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database
   SIWS_DOMAIN: string
+  API_ORIGIN: string
   // Secrets (wrangler secret put / dashboard). Optional until set.
   COINGECKO_API_KEY?: string
   /** Same key under the name it was saved with in the Cloudflare dashboard. */
