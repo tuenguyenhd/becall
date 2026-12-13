@@ -1,0 +1,372 @@
+import { useQuery } from '@tanstack/react-query'
+import * as Haptics from 'expo-haptics'
+import { Image } from 'expo-image'
+import { router } from 'expo-router'
+import { ReactNode } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { GeckoIcon } from '@/components/gecko-icon'
+import { theme } from '@/constants/theme'
+import { getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
+import { useNow } from '@/features/call/home-screen'
+import { getDuelStatus } from '@/features/duel/duel-api'
+import { getGecko } from '@/features/gecko/gecko-api'
+import { levelStart } from '@/features/profile/profile-screen'
+import { useSession } from '@/features/session/session-provider'
+import { useConnections } from '@/features/social/friends-screen'
+import { api } from '@/utils/api'
+import { ellipsify } from '@/utils/ellipsify'
+import { formatCountdown } from '@/utils/format'
+
+export const LIGHTNING_PER_DAY = 5
+
+export type LobbyTarget = { tab: 'play'; horizon: Horizon } | { tab: 'duel' } | { tab: 'friends' } | { tab: 'board' }
+
+/** The game lobby: every mode on one screen, each tile showing what is live for the player right now. */
+export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
+  const { token, profile } = useSession()
+  const now = useNow()
+  const nowSec = Math.floor(now / 1000)
+  const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
+  const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
+  const live = useQuery({
+    queryKey: ['live', token],
+    queryFn: () => getLive(token!),
+    enabled: !!token,
+    refetchInterval: 60_000,
+  })
+  const duel = useQuery({
+    queryKey: ['duel', token],
+    queryFn: () => getDuelStatus(token!),
+    enabled: !!token,
+    refetchInterval: 10_000,
+  })
+  const gecko = useQuery({ queryKey: ['gecko', token], queryFn: () => getGecko(token!), enabled: !!token })
+  const board = useQuery({
+    queryKey: ['board', 'week', token],
+    queryFn: () =>
+      api<{ you: { rank: number; score: number } | null }>('/v1/leaderboard?scope=week', { token: token! }),
+    enabled: !!token,
+    refetchInterval: 60_000,
+  })
+  const social = useConnections()
+
+  if (!profile) return null
+  const p = profile
+  const from = levelStart(p.level)
+  const to = levelStart(p.level + 1)
+  const progress = Math.max(0, Math.min(1, (p.exp - from) / (to - from)))
+
+  const promptId = today.data?.prompt.id
+  const todays = (calls.data?.calls ?? []).filter((c) => c.promptId === promptId)
+  const daily = todays.find((c) => c.horizon === '24h')
+  const lightningLeft = LIGHTNING_PER_DAY - todays.filter((c) => c.horizon === '5m').length
+  const openMove = (live.data?.moves ?? []).find((m) => m.open && m.closesAt > nowSec)
+  const myMove = openMove && calls.data?.calls.find((c) => c.promptId === openMove.id)
+  const d = duel.data
+  const duelLive = d && (d.state === 'picking' || d.state === 'live' || d.state === 'waiting')
+  const invites = social.data?.invites.length ?? 0
+  const unread = (social.data?.unreadTotal ?? 0) - invites
+
+  const tap = (t: LobbyTarget) => {
+    void Haptics.selectionAsync()
+    go(t)
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.screen}
+      refreshControl={
+        <RefreshControl
+          refreshing={false}
+          onRefresh={() => void Promise.all([today.refetch(), calls.refetch(), live.refetch(), duel.refetch()])}
+          tintColor={theme.accent}
+        />
+      }
+    >
+      {/* Player header */}
+      <View style={styles.header}>
+        <View style={styles.levelBadge}>
+          <Text style={styles.levelNum}>{p.level}</Text>
+          <Text style={styles.levelLabel}>LV</Text>
+        </View>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={styles.name} numberOfLines={1}>
+            {p.handle ?? ellipsify(p.wallet)}
+            {p.verifiedSeeker ? <Text style={{ color: theme.accent }}> ✓</Text> : null}
+          </Text>
+          <View style={styles.bar}>
+            <View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} />
+          </View>
+          <Text style={styles.small}>
+            {p.exp - from} / {to - from} EXP to Lv {p.level + 1}
+          </Text>
+        </View>
+        <View style={styles.streak}>
+          <Text style={styles.streakText}>🔥 {p.streak}</Text>
+        </View>
+        <Pressable testID="open-gecko" onPress={() => router.push('/gecko')} hitSlop={10}>
+          <GeckoIcon size={40} />
+        </Pressable>
+      </View>
+
+      {/* Hero: Quick Duel */}
+      <Pressable testID="lobby-duel" onPress={() => tap({ tab: 'duel' })} style={styles.hero}>
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#2a3d0c" />
+              <Stop offset="0.55" stopColor="#14202a" />
+              <Stop offset="1" stopColor="#0f2a3a" />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#g)" />
+        </Svg>
+        <View style={styles.heroTop}>
+          <Text style={styles.heroKicker}>PVP · 3 MIN · UP OR DOWN</Text>
+          {duelLive ? <Badge text={d!.state === 'waiting' ? 'SEARCHING' : 'LIVE'} color={theme.danger} /> : null}
+        </View>
+        <Text style={styles.heroTitle}>⚔️ Quick Duel</Text>
+        <Text style={styles.heroSub}>
+          {duelLive
+            ? d!.state === 'waiting'
+              ? 'Looking for an opponent…'
+              : `Your duel on $${d!.duel?.symbol ?? ''} is on`
+            : `${d?.playersReady ?? 0} ready now · ${d?.duelsLeft ?? 10} duels left today`}
+        </Text>
+        <View style={styles.heroButton}>
+          <Text style={styles.heroButtonText}>{duelLive ? 'Back to duel' : 'Play now'}</Text>
+        </View>
+      </Pressable>
+
+      {/* Modes */}
+      <View style={styles.grid}>
+        <Tile
+          testID="lobby-daily"
+          icon={
+            today.data?.prompt.imageUrl ? (
+              <Image source={{ uri: today.data.prompt.imageUrl }} style={styles.tokenIcon} />
+            ) : (
+              <Text style={styles.tileIcon}>📅</Text>
+            )
+          }
+          title="Daily Call"
+          line={today.data ? `$${today.data.prompt.symbol} in 24 hours` : 'Loading…'}
+          status={
+            daily
+              ? daily.settledAt
+                ? daily.result === 'WIN'
+                  ? `Won +${daily.expDelta} EXP`
+                  : daily.result === 'LOSS'
+                    ? 'Lost this one'
+                    : 'Push'
+                : `Called ${daily.side === 'UP' ? '▲' : '▼'} · ${formatCountdown(Math.max(0, daily.settleAt - nowSec))}`
+              : 'Make your call'
+          }
+          badge={!daily && today.data ? { text: 'NEW', color: theme.accent } : undefined}
+          onPress={() => tap({ tab: 'play', horizon: '24h' })}
+        />
+        <Tile
+          testID="lobby-lightning"
+          icon={<Text style={styles.tileIcon}>⚡</Text>}
+          title="Lightning"
+          line="5-minute calls"
+          status={lightningLeft > 0 ? `${lightningLeft} of ${LIGHTNING_PER_DAY} left today` : 'Back tomorrow'}
+          dim={lightningLeft <= 0}
+          onPress={() => tap({ tab: 'play', horizon: '5m' })}
+        />
+        <Tile
+          testID="lobby-move"
+          icon={<Text style={styles.tileIcon}>🚀</Text>}
+          title="Big Move"
+          line={
+            openMove
+              ? `$${openMove.symbol} ${openMove.movePct >= 0 ? '▲' : '▼'} ${Math.abs(openMove.movePct).toFixed(0)}% in ${openMove.moveWindow === '1h' ? '1 hour' : '6 hours'}`
+              : 'Chase it or fade it'
+          }
+          status={
+            openMove
+              ? myMove
+                ? 'You called it'
+                : `Closes in ${formatCountdown(Math.max(0, openMove.closesAt - nowSec))}`
+              : 'Waiting for a sharp move'
+          }
+          badge={openMove && !myMove ? { text: 'LIVE', color: theme.danger } : undefined}
+          dim={!openMove}
+          onPress={() => tap({ tab: 'play', horizon: '24h' })}
+        />
+        <Tile
+          testID="lobby-gecko"
+          icon={<GeckoIcon size={30} />}
+          title="Ask Gecko"
+          line="AI on Coingecko data"
+          status={
+            gecko.data
+              ? `${gecko.data.questionsLeft} of ${gecko.data.questionsPerDay} questions left`
+              : 'Ask about any token'
+          }
+          onPress={() => {
+            void Haptics.selectionAsync()
+            router.push('/gecko')
+          }}
+        />
+        <Tile
+          testID="lobby-friends"
+          icon={<Text style={styles.tileIcon}>👥</Text>}
+          title="Friends"
+          line={`${social.data?.connections.length ?? 0} connected`}
+          status={
+            invites
+              ? `⚔️ ${invites} challenge${invites > 1 ? 's' : ''}`
+              : unread > 0
+                ? `${unread} new message${unread > 1 ? 's' : ''}`
+                : 'Chat and rematch'
+          }
+          badge={
+            invites + Math.max(0, unread) > 0
+              ? { text: String(invites + Math.max(0, unread)), color: theme.danger }
+              : undefined
+          }
+          onPress={() => tap({ tab: 'friends' })}
+        />
+        <Tile
+          testID="lobby-board"
+          icon={<Text style={styles.tileIcon}>🏆</Text>}
+          title="Leaderboard"
+          line="This week"
+          status={
+            board.data?.you ? `You're #${board.data.you.rank} · ${board.data.you.score} EXP` : 'Make a call to rank'
+          }
+          onPress={() => tap({ tab: 'board' })}
+        />
+      </View>
+      <Text style={styles.footer}>On-chain data by GeckoTerminal · Powered by Coingecko API</Text>
+    </ScrollView>
+  )
+}
+
+function Badge({ text, color }: { text: string; color: string }) {
+  return (
+    <View style={[styles.badge, { backgroundColor: color }]}>
+      <Text style={[styles.badgeText, color === theme.accent && { color: theme.bg }]}>{text}</Text>
+    </View>
+  )
+}
+
+function Tile({
+  testID,
+  icon,
+  title,
+  line,
+  status,
+  badge,
+  dim,
+  onPress,
+}: {
+  testID: string
+  icon: ReactNode
+  title: string
+  line: string
+  status: string
+  badge?: { text: string; color: string }
+  dim?: boolean
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.97 }] }, dim && { opacity: 0.6 }]}
+    >
+      <View style={styles.tileTop}>
+        <View style={styles.iconWrap}>{icon}</View>
+        {badge ? <Badge text={badge.text} color={badge.color} /> : null}
+      </View>
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.tileLine} numberOfLines={1}>
+        {line}
+      </Text>
+      <Text style={styles.tileStatus} numberOfLines={1}>
+        {status}
+      </Text>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { padding: 16, gap: 14, paddingBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  levelBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: theme.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.card,
+  },
+  levelNum: { color: theme.accent, fontSize: 22, fontWeight: '900', lineHeight: 24 },
+  levelLabel: { color: theme.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  name: { color: theme.text, fontSize: 18, fontWeight: '900' },
+  bar: { height: 8, borderRadius: 4, backgroundColor: theme.cardBorder, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: theme.accent },
+  small: { color: theme.muted, fontSize: 12 },
+  streak: {
+    backgroundColor: theme.card,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  streakText: { color: theme.text, fontWeight: '900', fontSize: 15 },
+  hero: {
+    borderRadius: 24,
+    overflow: 'hidden',
+    padding: 20,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#3b5a12',
+  },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroKicker: { color: theme.accent, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
+  heroTitle: { color: theme.text, fontSize: 34, fontWeight: '900' },
+  heroSub: { color: '#c9d1de', fontSize: 15 },
+  heroButton: {
+    marginTop: 10,
+    backgroundColor: theme.accent,
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  heroButtonText: { color: theme.bg, fontSize: 19, fontWeight: '900' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: theme.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    padding: 14,
+    gap: 3,
+  },
+  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: theme.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileIcon: { fontSize: 22 },
+  tokenIcon: { width: 30, height: 30, borderRadius: 15 },
+  tileTitle: { color: theme.text, fontSize: 17, fontWeight: '900' },
+  tileLine: { color: theme.muted, fontSize: 13 },
+  tileStatus: { color: theme.accent, fontSize: 13, fontWeight: '700', marginTop: 4 },
+  badge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  footer: { color: theme.muted, fontSize: 11, textAlign: 'center', marginTop: 4 },
+})

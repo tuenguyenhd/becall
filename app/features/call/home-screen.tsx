@@ -30,7 +30,8 @@ export function useNow() {
   return now
 }
 
-export function HomeScreen() {
+/** `start`: opened from the lobby on a mode; `n` changes on every lobby tap. */
+export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } } = {}) {
   const { token, profile } = useSession()
   const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
@@ -64,6 +65,12 @@ export function HomeScreen() {
   const lightningLeft = LIGHTNING_PER_DAY - todays.filter((c) => c.horizon === '5m').length
   const active = todays.find((c) => c.id === activeId) ?? todays[0]
   const blocked = horizon === '24h' ? dailyDone : lightningLeft <= 0
+  const [seenStart, setSeenStart] = useState<number | undefined>()
+  if (start && start.n !== seenStart) {
+    setSeenStart(start.n)
+    setHorizon(start.horizon)
+    setPickedHorizon(true)
+  }
   // Once today's daily call is made, open on Lightning (unless the player picked a tab).
   useEffect(() => {
     if (dailyDone && !pickedHorizon && lightningLeft > 0) setHorizon('5m')
