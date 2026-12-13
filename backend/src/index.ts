@@ -5,8 +5,11 @@ import { getSeekerGenesisTokens, SGT_GROUP_ADDRESS } from '@solana-mobile/skr-ge
 import { verifySignIn } from '@solana/wallet-standard-util'
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { ATTRIBUTION, cgSource, CoingeckoError } from './coingecko'
-import { Env, nowSec, utcDay } from './env'
+import { devnetRpcUrl, Env, mainnetRpcUrl, nowSec, utcDay } from './env'
 import { buildCard, ensurePrompt } from './prompts'
+
+const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
+const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
 
 const app = new Hono<{ Bindings: Env }>()
 app.use('*', cors())
@@ -40,11 +43,26 @@ app.get('/health', async (c) => {
   if (c.req.query('deep') === '1') {
     // One real mainnet SGT lookup (sample holder from the package README).
     try {
-      const rpc = createSolanaRpc(env.MAINNET_RPC_URL)
+      const rpc = createSolanaRpc(mainnetRpcUrl(env))
+      const genesis = await rpc.getGenesisHash().send()
+      solana.mainnetRpc = {
+        provider: env.MAINNET_RPC_URL ? 'secret' : 'public',
+        cluster: genesis === MAINNET_GENESIS ? 'mainnet-beta' : `WRONG CLUSTER (${genesis})`,
+      }
+      if (genesis !== MAINNET_GENESIS) throw new Error('MAINNET_RPC_URL is not a mainnet endpoint')
       const tokens = await getSeekerGenesisTokens(rpc, address('D2ehKLUQApN8ZxcANjwuTJC7bk7BMJn2voofXy17tCrs'))
       solana.sgtLookup = { ok: true, found: tokens.length }
     } catch (e) {
       solana.sgtLookup = { ok: false, error: String(e) }
+    }
+    try {
+      const genesis = await createSolanaRpc(devnetRpcUrl(env)).getGenesisHash().send()
+      solana.devnetRpc = {
+        provider: env.DEVNET_RPC_URL ? 'secret' : 'public',
+        cluster: genesis === DEVNET_GENESIS ? 'devnet' : `WRONG CLUSTER (${genesis})`,
+      }
+    } catch (e) {
+      solana.devnetRpc = { ok: false, error: String(e) }
     }
   }
   return c.json({
