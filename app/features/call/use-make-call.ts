@@ -23,11 +23,17 @@ export function useMakeCall() {
   const { token } = useSession()
   const queryClient = useQueryClient()
 
-  return async function makeCall(horizon: Horizon, side: Side, confidence: number): Promise<CallView> {
+  return async function makeCall(
+    horizon: Horizon,
+    side: Side,
+    confidence: number,
+    promptId?: string,
+  ): Promise<CallView> {
     if (!token) throw new Error('Sign in first')
-    const prepared = await prepareCall(token, { horizon, side, confidence })
+    const prepared = await prepareCall(token, { horizon, side, confidence, promptId })
     let view: CallView
-    if (horizon === '5m') {
+    if (horizon !== '24h') {
+      // Lightning and Big move: no wallet step; the backend anchors the memo.
       view = await commitCall(token, { callId: prepared.callId })
     } else {
       if (!wallet.account) await wallet.connect()
@@ -44,7 +50,7 @@ export function useMakeCall() {
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     if (view.symbol)
-      void scheduleSettled(view.id, view.settleAt, view.symbol, view.horizon !== '24h').catch(() => undefined)
+      void scheduleSettled(view.id, view.settleAt, view.symbol, view.horizon).catch(() => undefined)
     await queryClient.invalidateQueries({ queryKey: ['calls'] })
     await queryClient.invalidateQueries({ queryKey: ['me'] })
     return view

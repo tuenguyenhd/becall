@@ -4,7 +4,7 @@ import { verifyMessageSignature } from '@solana/wallet-standard-util'
 import * as cg from './coingecko'
 import { Env, nowSec, utcDay } from './env'
 import { anchorMemo, buildMemo, checkMemoTransaction, Horizon, Side, waitForMemoTransaction } from './memo'
-import { ensurePrompt } from './prompts'
+import { ensurePrompt, Prompt } from './prompts'
 import { fromBase64 } from './session'
 import { levelOf } from './users'
 
@@ -54,16 +54,36 @@ export const crowdShare = (sameSide: number, all: number) => (sameSide + 1) / (a
 
 const newId = () => crypto.randomUUID()
 
-export async function prepareCall(env: Env, wallet: string, body: { horizon?: string; side?: string; confidence?: number }) {
+export async function prepareCall(
+  env: Env,
+  wallet: string,
+  body: { horizon?: string; side?: string; confidence?: number; promptId?: string },
+) {
   const horizon = body.horizon as Horizon
-  if (horizon !== '24h' && horizon !== '5m') throw new CallError(400, 'bad_horizon', 'horizon must be 24h or 5m')
+  if (horizon !== '24h' && horizon !== '5m' && horizon !== '1h')
+    throw new CallError(400, 'bad_horizon', 'horizon must be 24h, 1h or 5m')
   const side = body.side as Side
   if (side !== 'UP' && side !== 'DOWN') throw new CallError(400, 'bad_side', 'side must be UP or DOWN')
   const confidence = Number(body.confidence)
   if (![1, 2, 3].includes(confidence)) throw new CallError(400, 'bad_confidence', 'confidence must be 1, 2 or 3')
 
-  const prompt = await ensurePrompt(env)
-  if (horizon === '24h') {
+  let prompt: Prompt
+  if (horizon === '1h') {
+    // Big move: the prompt is named by the app and must still be open.
+    const move = await env.DB.prepare("SELECT * FROM prompts WHERE id = ? AND kind = 'move'")
+      .bind(String(body.promptId ?? ''))
+      .first<Prompt>()
+    if (!move) throw new CallError(404, 'not_found', 'That Big move was not found.')
+    if (nowSec() >= (move.closes_at ?? 0)) throw new CallError(410, 'move_closed', 'This Big move has closed.')
+    const done = await env.DB.prepare('SELECT id FROM calls WHERE wallet = ? AND prompt_id = ? AND committed = 1')
+      .bind(wallet, move.id)
+      .first()
+    if (done) throw new CallError(409, 'move_done', 'You already called this Big move.')
+    prompt = move
+  } else prompt = await ensurePrompt(env)
+  if (horizon === '1h') {
+    // checked above
+  } else if (horizon === '24h') {
     const done = await env.DB.prepare(
       "SELECT id FROM calls WHERE wallet = ? AND prompt_id = ? AND horizon = '24h' AND committed = 1",
     )
@@ -231,11 +251,11 @@ export async function matchCall(env: Env, callId: string) {
   if (call.horizon === '5m') await env.DB.prepare('UPDATE calls SET opponent_is_bot = 1 WHERE id = ?').bind(call.id).run()
 }
 
-/** Cron: daily calls still unmatched after 10 minutes get the Gecko Bot. Pending memo checks are retried. */
+/** Cron: daily and Big move calls still unmatched after 10 minutes get the Gecko Bot. Pending memo checks are retried. */
 export async function botFillAndRecheck(env: Env) {
   await env.DB.prepare(
     `UPDATE calls SET opponent_is_bot = 1
-     WHERE committed = 1 AND horizon = '24h' AND opponent_call_id IS NULL AND opponent_is_bot = 0
+     WHERE committed = 1 AND horizon IN ('24h', '1h') AND opponent_call_id IS NULL AND opponent_is_bot = 0
        AND settled_at IS NULL AND called_at < ?`,
   )
     .bind(nowSec() - BOT_FILL_DAILY_AFTER)

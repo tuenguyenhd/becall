@@ -9,7 +9,8 @@ import { GeckoIcon } from '@/components/gecko-icon'
 import { HoldButton } from '@/components/hold-button'
 import { PriceChart } from '@/components/price-chart'
 import { sideColor, sideLabel, theme } from '@/constants/theme'
-import { CallView, getCall, getToday, Horizon, listCalls } from '@/features/call/call-api'
+import { CallView, getCall, getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
+import { BigMoveCard } from '@/features/call/big-move-card'
 import { CallCancelled, useMakeCall } from '@/features/call/use-make-call'
 import { useSession } from '@/features/session/session-provider'
 import { formatCountdown, formatPct, formatPrice, formatUsdCompact } from '@/utils/format'
@@ -19,7 +20,7 @@ import { scheduleDailyMoment } from '@/utils/notifications'
 
 const LIGHTNING_PER_DAY = 5
 
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
@@ -33,6 +34,17 @@ export function HomeScreen() {
   const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
   const promptId = today.data?.prompt.id
+  const live = useQuery({
+    queryKey: ['live', token],
+    queryFn: () => getLive(token!),
+    enabled: !!token,
+    refetchInterval: 60_000,
+  })
+  const nowSec = Math.floor(Date.now() / 1000)
+  // Show open Big moves, and closed ones while the player's call on them is open or settled in the last hour.
+  const moves = (live.data?.moves ?? [])
+    .map((m) => ({ move: m, mine: calls.data?.calls.find((c) => c.promptId === m.id) }))
+    .filter(({ move, mine }) => move.open || (mine && (!mine.settledAt || nowSec - mine.settledAt < 3600)))
   useEffect(() => {
     const pr = today.data?.prompt
     if (pr) void scheduleDailyMoment(pr.id, pr.pushAt, pr.symbol).catch(() => undefined)
@@ -106,6 +118,17 @@ export function HomeScreen() {
           </Text>
         ) : null}
       </View>
+
+      {moves.map(({ move, mine }) => (
+        <BigMoveCard
+          key={move.id}
+          move={move}
+          myCall={mine}
+          token={token!}
+          attribution={live.data!.attribution}
+          onCalled={() => void calls.refetch()}
+        />
+      ))}
 
       <View style={styles.card}>
         <View style={styles.tokenRow}>
@@ -188,7 +211,7 @@ export function HomeScreen() {
   )
 }
 
-function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: string; token: string }) {
+export function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: string; token: string }) {
   const now = useNow()
   const queryClient = useQueryClient()
   // Poll fast while anchoring or once due (the backend settles on read), slowly otherwise.
@@ -218,7 +241,7 @@ function ActiveCall({ initial, symbol, token }: { initial: CallView; symbol: str
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>
-        Your {c.horizon === '24h' ? 'daily' : 'Lightning'} call:{' '}
+        Your {c.horizon === '24h' ? 'daily' : c.horizon === '1h' ? 'Big move' : 'Lightning'} call:{' '}
         <Text style={{ color: sideColor(c.side) }}>
           {sideLabel(c.side)} {c.confidence}x
         </Text>

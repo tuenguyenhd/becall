@@ -15,12 +15,14 @@ export function HoldButton({
   disabled,
   onCommit,
   testID,
+  compact,
 }: {
   label: string
   color: string
   disabled?: boolean
   onCommit: (confidence: 1 | 2 | 3) => void
   testID?: string
+  compact?: boolean
 }) {
   const [level, setLevel] = useState(0)
   const levelRef = useRef<0 | 1 | 2 | 3>(0)
@@ -71,10 +73,10 @@ export function HoldButton({
         levelRef.current = 0
         if (c) onCommit(c)
       }}
-      style={[styles.button, { borderColor: color, opacity: disabled ? 0.4 : 1 }]}
+      style={[styles.button, compact && { height: 72 }, { borderColor: color, opacity: disabled ? 0.4 : 1 }]}
     >
       <View style={[styles.fill, { backgroundColor: color, width: `${(level / 3) * 100}%` }]} />
-      <Text style={[styles.label, { color: level ? theme.bg : color }]}>{label}</Text>
+      <Text style={[styles.label, compact && { fontSize: 18 }, { color: level ? theme.bg : color }]}>{label}</Text>
       <Text style={[styles.hint, { color: level ? theme.bg : theme.muted }]}>
         {level ? `${level}x confidence · release to call` : 'Hold'}
       </Text>

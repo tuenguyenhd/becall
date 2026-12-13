@@ -4,7 +4,8 @@ import { address, createSolanaRpc } from '@solana/kit'
 import { getSeekerGenesisTokens, SGT_GROUP_ADDRESS } from '@solana-mobile/skr-genesis-token'
 import { verifySignIn } from '@solana/wallet-standard-util'
 import { getAddMemoInstruction } from '@solana-program/memo'
-import { ATTRIBUTION, cgSource, CoingeckoError } from './coingecko'
+import * as cg from './coingecko'
+import { ATTRIBUTION, cgSource, CoingeckoError, getRaw } from './coingecko'
 import { devnetRpcUrl, Env, mainnetRpcUrl, nowSec, utcDay } from './env'
 import { buildCard, ensurePrompt } from './prompts'
 import { issueSignIn, SignInBody, verifySignInBody } from './auth'
@@ -15,6 +16,7 @@ import { getProfile, upsertUser } from './users'
 import { dropStalePrepared, settleDue } from './settle'
 import { answerRound, nextRounds, seedCoin, WarmupError } from './warmup'
 import { leaderboard } from './leaderboard'
+import { detectMove, movesToday, openMove } from './moves'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -199,6 +201,40 @@ app.get('/v1/leaderboard', async (c) => {
 
 // ---------- admin (one-off seeding; bearer ADMIN_TOKEN secret) ----------
 
+// Read-only probe of Coingecko on-chain endpoints with the server's key (for checking fields).
+app.get('/admin/cg', async (c) => {
+  const token = c.env.ADMIN_TOKEN
+  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
+  const path = c.req.query('path') ?? ''
+  if (!/^\/[a-z0-9_\/\-?=&.,%]+$/i.test(path)) return c.json({ error: 'bad_path' }, 400)
+  return c.json(await getRaw(c.env, path))
+})
+
+// Test only: open a Big move now for a token, using its real current 1-hour change.
+app.post('/admin/move', async (c) => {
+  const token = c.env.ADMIN_TOKEN
+  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
+  const addr = c.req.query('token') ?? ''
+  const t = (await cg.token(c.env, addr)).data
+  const pool = t.relationships?.top_pools?.data[0]?.id
+  if (!pool) return c.json({ error: 'no_pool' }, 400)
+  const p = await cg.cached<{ data: { attributes: { price_change_percentage: Record<string, string> } } }>(
+    c.env,
+    `/networks/solana/pools/${cg.stripNetwork(pool)}`,
+    60,
+  )
+  const id = await openMove(c.env, {
+    tokenAddress: addr,
+    symbol: t.attributes.symbol,
+    name: t.attributes.name,
+    imageUrl: t.attributes.image_url,
+    poolAddress: cg.stripNetwork(pool),
+    pct: cg.num(p.data.attributes.price_change_percentage.h1) ?? 0,
+    window: '1h',
+  })
+  return c.json({ id })
+})
+
 app.post('/admin/seed-warmups', async (c) => {
   const token = c.env.ADMIN_TOKEN
   if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
@@ -206,6 +242,33 @@ app.post('/admin/seed-warmups', async (c) => {
   const symbol = c.req.query('symbol') ?? ''
   if (!/^[a-z0-9-]+$/.test(coin) || !/^[A-Z0-9]{2,10}$/.test(symbol)) return c.json({ error: 'bad_request' }, 400)
   return c.json(await seedCoin(c.env, coin, symbol, Number(c.req.query('want') ?? 5), Number(c.req.query('tries') ?? 10)))
+})
+
+// Big moves opened in the last 24 hours (open ones first). The app shows open moves and the
+// player's own move calls until they settle.
+app.get('/v1/prompts/live', async (c) => {
+  const now = nowSec()
+  const moves = [...(await movesToday(c.env)), ...(await movesToday(c.env, utcDay(Date.now() - 86_400_000)))]
+    .filter((m) => m.opens_at > now - 86_400)
+    .slice(0, 8)
+  const out = await Promise.all(
+    moves.map(async (m) => ({
+      id: m.id,
+      kind: 'move' as const,
+      tokenAddress: m.token_address,
+      symbol: m.symbol,
+      name: m.name,
+      imageUrl: m.image_url,
+      poolAddress: m.pool_address,
+      movePct: m.move_pct,
+      moveWindow: m.move_window,
+      opensAt: m.opens_at,
+      closesAt: m.closes_at,
+      open: now < m.closes_at,
+      card: now < m.closes_at ? await buildCard(c.env, m).catch(() => null) : null,
+    })),
+  )
+  return c.json({ moves: out, attribution: ATTRIBUTION })
 })
 
 app.get('/v1/prompt/today', async (c) => {
@@ -243,6 +306,10 @@ export default {
           botFillAndRecheck(env),
           settleDue(env).then((n) => (n ? logCron(env, 'settle') : undefined)),
           dropStalePrepared(env),
+          // Big move detection every 5 minutes.
+          new Date(event.scheduledTime).getUTCMinutes() % 5 === 0
+            ? detectMove(env).then((id) => logCron(env, id ? 'move-opened' : 'move-scan'))
+            : undefined,
           env.DB.prepare('DELETE FROM cache WHERE expires_at < ?').bind(nowSec()).run(),
         ]),
       )

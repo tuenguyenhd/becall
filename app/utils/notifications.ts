@@ -51,11 +51,15 @@ export function scheduleDailyMoment(promptId: string, pushAt: number, symbol: st
   return scheduleAt(`daily-${promptId}`, new Date(pushAt * 1000), '⚡ Time to BeCall', `2 minutes to call $${symbol}.`)
 }
 
-export function scheduleSettled(callId: string, settleAt: number, symbol: string, lightning: boolean) {
+export function scheduleSettled(callId: string, settleAt: number, symbol: string, horizon: '24h' | '1h' | '5m') {
   return scheduleAt(
     `settle-${callId}`,
     new Date(settleAt * 1000 + 5_000),
-    lightning ? '⚡ Lightning result is in' : 'Your daily call has settled',
+    horizon === '5m'
+      ? '⚡ Lightning result is in'
+      : horizon === '1h'
+        ? 'Big move result is in'
+        : 'Your daily call has settled',
     `See how your $${symbol} call did.`,
   )
 }

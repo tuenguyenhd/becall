@@ -19,7 +19,10 @@ CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY,
   token_address TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT,
   pool_address TEXT, image_url TEXT,
-  push_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+  push_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+  -- Big move prompts: kind 'move', 1-hour horizon, open for 30 minutes
+  kind TEXT NOT NULL DEFAULT 'daily', horizon TEXT, opens_at INTEGER, closes_at INTEGER,
+  move_pct REAL, move_window TEXT
 );
 CREATE TABLE IF NOT EXISTS calls (
   id TEXT PRIMARY KEY,

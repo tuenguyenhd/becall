@@ -5,12 +5,12 @@ import { Env, nowSec, utcDay } from './env'
 export const MIN_LIQUIDITY_USD = 500_000
 export const MIN_POOL_AGE_DAYS = 7
 
-const EXCLUDED_ADDRESSES = new Set([
+export const EXCLUDED_ADDRESSES = new Set([
   'So11111111111111111111111111111111111111112', // wrapped SOL
   'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCecxBg6v', // USDT
 ])
-const STABLE_SYMBOL = /^(w?sol|usd.*|.*usd|pyusd|eurc|dai)$/i
+export const STABLE_SYMBOL = /^(w?sol|usd.*|.*usd|pyusd|eurc|dai)$/i
 
 /** JUP, BONK, WIF, JTO, PYTH, RAY */
 export const FALLBACK_TOKENS = [
@@ -39,6 +39,11 @@ export interface Prompt {
   image_url: string | null
   push_at: number
   created_at: number
+  kind?: 'daily' | 'move'
+  opens_at?: number | null
+  closes_at?: number | null
+  move_pct?: number | null
+  move_window?: string | null
 }
 
 /** Pure filter over a trending response: liquidity floor, pool age, no stables / wSOL, not used recently. */
@@ -71,7 +76,7 @@ export function trendingCandidates(trending: cg.TrendingResponse, recent: Set<st
 
 async function recentTokens(env: Env, day: string): Promise<Set<string>> {
   const since = utcDay(Date.parse(day) - 7 * 86_400_000)
-  const { results } = await env.DB.prepare('SELECT token_address FROM prompts WHERE id >= ? AND id < ?')
+  const { results } = await env.DB.prepare("SELECT token_address FROM prompts WHERE kind = 'daily' AND id >= ? AND id < ?")
     .bind(since, day)
     .all<{ token_address: string }>()
   return new Set(results.map((r) => r.token_address))

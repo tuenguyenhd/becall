@@ -25,7 +25,7 @@ export class CoingeckoError extends Error {
   }
 }
 
-async function getRaw(env: Env, path: string): Promise<unknown> {
+export async function getRaw(env: Env, path: string): Promise<unknown> {
   const pro = cgSource(env) === 'pro'
   const headers: Record<string, string> = { accept: 'application/json' }
   if (pro) headers['x-cg-pro-api-key'] = apiKey(env)!
@@ -110,6 +110,9 @@ interface OhlcvResponse {
 }
 
 // ---------- endpoints ----------
+
+/** Cached GET for any on-chain path (used by Big move detection). */
+export const cached = <T>(env: Env, path: string, ttl: number) => get<T>(env, path, ttl)
 
 export const trendingPools = (env: Env) =>
   get<TrendingResponse>(env, '/networks/solana/trending_pools?include=base_token', 60 * 60)

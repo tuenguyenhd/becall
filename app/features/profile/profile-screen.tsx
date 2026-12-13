@@ -92,7 +92,7 @@ export function ProfileScreen() {
             </Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.text}>
-                ${c.symbol ?? '?'} · {c.horizon === '24h' ? 'Daily' : 'Lightning'}
+                ${c.symbol ?? '?'} · {c.horizon === '24h' ? 'Daily' : c.horizon === '1h' ? 'Big move' : 'Lightning'}
               </Text>
               <Text style={styles.muted}>
                 {new Date(c.calledAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ·{' '}

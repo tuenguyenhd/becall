@@ -1,7 +1,7 @@
 import { api } from '@/utils/api'
 
 export type Side = 'UP' | 'DOWN'
-export type Horizon = '24h' | '5m'
+export type Horizon = '24h' | '1h' | '5m'
 
 export interface Today {
   prompt: {
@@ -66,10 +66,29 @@ export interface CallView {
 }
 
 export const getToday = () => api<Today>('/v1/prompt/today')
-export const prepareCall = (token: string, body: { horizon: Horizon; side: Side; confidence: number }) =>
-  api<Prepared>('/v1/calls/prepare', { token, body })
+export const prepareCall = (
+  token: string,
+  body: { horizon: Horizon; side: Side; confidence: number; promptId?: string },
+) => api<Prepared>('/v1/calls/prepare', { token, body })
 export const commitCall = (token: string, body: { callId: string; txSignature?: string; msgSignature?: string }) =>
   // Safe to repeat: committing an already committed call returns it unchanged.
   api<CallView>('/v1/calls/commit', { token, body, retries: 4 })
 export const getCall = (token: string, id: string) => api<CallView>(`/v1/calls/${id}`, { token })
 export const listCalls = (token: string) => api<{ calls: CallView[] }>('/v1/calls', { token })
+
+export interface LiveMove {
+  id: string
+  kind: 'move'
+  tokenAddress: string
+  symbol: string
+  name: string | null
+  imageUrl: string | null
+  movePct: number
+  moveWindow: '1h' | '6h'
+  opensAt: number
+  closesAt: number
+  open: boolean
+  card: Today['card'] | null
+}
+export const getLive = (token: string) =>
+  api<{ moves: LiveMove[]; attribution: { text: string; url: string } }>('/v1/prompts/live', { token })
