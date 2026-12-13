@@ -43,9 +43,11 @@ const root = path.join(__dirname, '..')
  * `e2e` goes because it drives the demo screens: it presses Connect and Sign Message and asserts on
  * their labels, none of which survive the reset.
  *
+ * `app/gecko.tsx` is a demo route (Ask Gecko) that only renders a screen from `features`.
+ *
  * `scripts` holds this file, so it goes last.
  */
-const deletedPaths = ['components', 'e2e', 'features', 'test', 'utils', 'scripts']
+const deletedPaths = ['app/gecko.tsx', 'components', 'e2e', 'features', 'test', 'utils', 'scripts']
 
 /**
  * Files the reset writes, overwriting the demo versions where they exist.

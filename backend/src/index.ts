@@ -18,6 +18,7 @@ import { answerRound, nextRounds, seedCoin, WarmupError } from './warmup'
 import { leaderboard } from './leaderboard'
 import { detectMove, movesToday, openMove } from './moves'
 import * as duel from './duel'
+import * as gecko from './gecko'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
@@ -268,6 +269,20 @@ app.post('/v1/duel/pick', async (c) => {
   return duelRoute(c, () => duel.pick(c.env, c.get('wallet'), body.side, body.confidence, (p) => c.executionCtx.waitUntil(p)))
 })
 
+// ---------- Ask Gecko ----------
+
+app.get('/v1/gecko', async (c) => c.json({ ...(await gecko.history(c.env, c.get('wallet'))), attribution: ATTRIBUTION }))
+app.post('/v1/gecko/chat', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { question?: unknown }
+  try {
+    const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
+    return c.json({ ...(await gecko.ask(c.env, c.get('wallet'), ip, body.question)), attribution: ATTRIBUTION })
+  } catch (e) {
+    if (e instanceof gecko.GeckoError) return c.json({ error: e.code, message: e.message }, e.status)
+    throw e
+  }
+})
+
 // Big moves opened in the last 24 hours (open ones first). The app shows open moves and the
 // player's own move calls until they settle.
 app.get('/v1/prompts/live', async (c) => {
@@ -321,7 +336,7 @@ export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (event.cron === '5 0 * * *') {
-      ctx.waitUntil(ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')))
+      ctx.waitUntil(Promise.all([ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')), gecko.geckoCleanup(env)]))
     } else {
       // M4 adds settlement and bot-fill here.
       ctx.waitUntil(

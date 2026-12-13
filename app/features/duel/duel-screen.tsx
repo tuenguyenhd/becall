@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
@@ -31,12 +32,18 @@ export function DuelScreen() {
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const tokens = useQuery({ queryKey: ['duel-tokens', token], queryFn: () => getDuelTokens(token!), enabled: !!token, staleTime: 3_600_000 })
+  const tokens = useQuery({
+    queryKey: ['duel-tokens', token],
+    queryFn: () => getDuelTokens(token!),
+    enabled: !!token,
+    staleTime: 3_600_000,
+  })
   const status = useQuery({
     queryKey: ['duel', token],
     queryFn: () => getDuelStatus(token!),
     enabled: !!token,
-    refetchInterval: (q) => (q.state.data && q.state.data.state !== 'idle' && q.state.data.state !== 'settled' ? 2_000 : 10_000),
+    refetchInterval: (q) =>
+      q.state.data && q.state.data.state !== 'idle' && q.state.data.state !== 'settled' ? 2_000 : 10_000,
   })
 
   async function act(f: () => Promise<DuelStatus>) {
@@ -87,13 +94,22 @@ export function DuelScreen() {
             <Text style={styles.primaryText}>Ready</Text>
           </Pressable>
           <Text style={styles.muted}>
-            {s ? `${s.playersReady} ${s.playersReady === 1 ? 'player' : 'players'} ready now · ${s.duelsLeft} duels left today` : ' '}
+            {s
+              ? `${s.playersReady} ${s.playersReady === 1 ? 'player' : 'players'} ready now · ${s.duelsLeft} duels left today`
+              : ' '}
           </Text>
           {tokens.data ? <Attribution {...tokens.data.attribution} /> : null}
         </>
       ) : null}
 
-      {state === 'waiting' && s ? <Waiting s={s} busy={busy} onBot={() => void act(() => duelBot(token!))} onCancel={() => void act(() => duelLeave(token!))} /> : null}
+      {state === 'waiting' && s ? (
+        <Waiting
+          s={s}
+          busy={busy}
+          onBot={() => void act(() => duelBot(token!))}
+          onCancel={() => void act(() => duelLeave(token!))}
+        />
+      ) : null}
 
       {(state === 'picking' || state === 'live' || state === 'settled') && s?.duel ? (
         <DuelPanel
@@ -112,7 +128,17 @@ export function DuelScreen() {
   )
 }
 
-function Waiting({ s, busy, onBot, onCancel }: { s: DuelStatus; busy: boolean; onBot: () => void; onCancel: () => void }) {
+function Waiting({
+  s,
+  busy,
+  onBot,
+  onCancel,
+}: {
+  s: DuelStatus
+  busy: boolean
+  onBot: () => void
+  onCancel: () => void
+}) {
   const [started] = useState(() => Date.now() - (s.waitingFor ?? 0) * 1000)
   const now = useNow()
   const waited = Math.max(0, Math.floor(now - started / 1000))
@@ -126,12 +152,20 @@ function Waiting({ s, busy, onBot, onCancel }: { s: DuelStatus; busy: boolean; o
       {s.botOffer ? (
         <>
           <Text style={[styles.text, { textAlign: 'center' }]}>No one else is ready right now.</Text>
-          <Pressable testID="duel-bot" disabled={busy} onPress={onBot} style={[styles.primary, { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: 8 }]}>
+          <Pressable
+            testID="duel-bot"
+            disabled={busy}
+            onPress={onBot}
+            style={[styles.primary, { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: 8 }]}
+          >
             <GeckoIcon size={24} color={theme.bg} />
             <Text style={styles.primaryText}>Duel Gecko Bot</Text>
           </Pressable>
         </>
       ) : null}
+      <Pressable testID="duel-ask-gecko" onPress={() => router.push('/gecko')} style={{ padding: 6 }}>
+        <Text style={[styles.link, { fontSize: 15 }]}>Ask Gecko while you wait</Text>
+      </Pressable>
       <Pressable onPress={onCancel} style={{ padding: 10 }}>
         <Text style={styles.muted}>{s.botOffer ? 'Stop waiting' : 'Cancel'}</Text>
       </Pressable>
@@ -145,11 +179,16 @@ function Opponent({ d }: { d: DuelView }) {
     <View style={styles.row}>
       {o.bot ? <GeckoIcon size={30} /> : null}
       <Text style={styles.text}>
-        vs{' '}
-        <Text style={{ fontWeight: '800' }}>
-          {o.bot ? `${o.name} (bot)` : (o.handle ?? ellipsify(o.wallet))}
-        </Text>
-        {o.bot ? <Text style={styles.muted}> · {o.rule}</Text> : <Text style={styles.muted}> · Lv {o.level}{o.verifiedSeeker ? ' ✓' : ''}</Text>}
+        vs <Text style={{ fontWeight: '800' }}>{o.bot ? `${o.name} (bot)` : (o.handle ?? ellipsify(o.wallet))}</Text>
+        {o.bot ? (
+          <Text style={styles.muted}> · {o.rule}</Text>
+        ) : (
+          <Text style={styles.muted}>
+            {' '}
+            · Lv {o.level}
+            {o.verifiedSeeker ? ' ✓' : ''}
+          </Text>
+        )}
       </Text>
     </View>
   )
@@ -201,9 +240,14 @@ function DuelPanel({
         {d.you.side ? (
           <>
             <Text style={styles.text}>
-              Locked: <Text style={{ color: sideColor(d.you.side) }}>{sideLabel(d.you.side)} {d.you.confidence}x</Text>
+              Locked:{' '}
+              <Text style={{ color: sideColor(d.you.side) }}>
+                {sideLabel(d.you.side)} {d.you.confidence}x
+              </Text>
             </Text>
-            <Text style={styles.muted}>{d.them.locked ? 'Opponent locked in. Revealing…' : 'Opponent is choosing…'}</Text>
+            <Text style={styles.muted}>
+              {d.them.locked ? 'Opponent locked in. Revealing…' : 'Opponent is choosing…'}
+            </Text>
           </>
         ) : (
           <>
@@ -229,10 +273,24 @@ function DuelPanel({
       <TugOfWar move={move} />
       <View style={styles.picks}>
         <Text style={styles.text}>
-          You {d.you.side ? <Text style={{ color: sideColor(d.you.side) }}>{sideLabel(d.you.side)} {d.you.confidence}x</Text> : '–'}
+          You{' '}
+          {d.you.side ? (
+            <Text style={{ color: sideColor(d.you.side) }}>
+              {sideLabel(d.you.side)} {d.you.confidence}x
+            </Text>
+          ) : (
+            '–'
+          )}
         </Text>
         <Text style={styles.text}>
-          {themSide ? <Text style={{ color: sideColor(themSide) }}>{sideLabel(themSide)} {d.them.confidence}x</Text> : 'no pick'} them
+          {themSide ? (
+            <Text style={{ color: sideColor(themSide) }}>
+              {sideLabel(themSide)} {d.them.confidence}x
+            </Text>
+          ) : (
+            'no pick'
+          )}{' '}
+          them
         </Text>
       </View>
       <Text style={styles.muted}>
@@ -241,8 +299,19 @@ function DuelPanel({
       {state === 'settled' ? (
         <>
           <View style={styles.between}>
-            <Text style={[styles.result, { color: d.outcome === 'win' ? theme.accent : d.outcome === 'loss' ? theme.danger : theme.muted }]}>
-              {d.outcome === 'win' ? '🏆 You win' : d.outcome === 'loss' ? '❌ They win' : d.outcome === 'void' ? 'No picks: void' : '🤝 Draw'}
+            <Text
+              style={[
+                styles.result,
+                { color: d.outcome === 'win' ? theme.accent : d.outcome === 'loss' ? theme.danger : theme.muted },
+              ]}
+            >
+              {d.outcome === 'win'
+                ? '🏆 You win'
+                : d.outcome === 'loss'
+                  ? '❌ They win'
+                  : d.outcome === 'void'
+                    ? 'No picks: void'
+                    : '🤝 Draw'}
             </Text>
             <Text style={[styles.result, { color: (d.expDelta ?? 0) >= 0 ? theme.accent : theme.danger }]}>
               {(d.expDelta ?? 0) > 0 ? '+' : ''}
@@ -293,23 +362,54 @@ const styles = StyleSheet.create({
   timer: { color: theme.accent, fontSize: 40, fontWeight: '900' },
   question: { color: theme.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },
   result: { fontSize: 22, fontWeight: '900' },
-  card: { backgroundColor: theme.card, borderRadius: theme.radius, padding: 18, gap: 12, borderWidth: 1, borderColor: theme.cardBorder },
+  card: {
+    backgroundColor: theme.card,
+    borderRadius: theme.radius,
+    padding: 18,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   buttons: { flexDirection: 'row', gap: 12 },
   picks: { flexDirection: 'row', justifyContent: 'space-between' },
   tokenImg: { width: 34, height: 34, borderRadius: 17 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: theme.cardBorder },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
   chipOn: { borderColor: theme.accent, backgroundColor: theme.card },
   chipImg: { width: 18, height: 18, borderRadius: 9 },
   chipText: { color: theme.muted, fontWeight: '700' },
   primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 18, alignItems: 'center', marginTop: 6 },
   primaryText: { color: theme.bg, fontSize: 20, fontWeight: '900' },
-  secondary: { borderRadius: 14, paddingVertical: 18, alignItems: 'center', marginTop: 6, borderWidth: 1, borderColor: theme.cardBorder },
+  secondary: {
+    borderRadius: 14,
+    paddingVertical: 18,
+    alignItems: 'center',
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
   secondaryText: { color: theme.text, fontSize: 18, fontWeight: '700' },
   link: { color: theme.up, fontSize: 13, textDecorationLine: 'underline' },
   tug: { height: 34, borderRadius: 17, overflow: 'hidden', flexDirection: 'row', justifyContent: 'center' },
   tugHalf: { flex: 1 },
-  knot: { position: 'absolute', top: 3, width: 28, height: 28, marginLeft: -14, borderRadius: 14, backgroundColor: theme.text },
+  knot: {
+    position: 'absolute',
+    top: 3,
+    width: 28,
+    height: 28,
+    marginLeft: -14,
+    borderRadius: 14,
+    backgroundColor: theme.text,
+  },
   tugLabel: { position: 'absolute', top: 6, color: theme.bg, fontWeight: '900', fontSize: 15 },
 })

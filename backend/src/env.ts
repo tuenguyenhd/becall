@@ -12,6 +12,9 @@ export interface Env {
   SESSION_SECRET?: string
   FAUCET_SECRET_KEY?: string
   ADMIN_TOKEN?: string
+  ANTHROPIC_API_KEY?: string
+  /** Ask Gecko global daily cap in USD (var). Default 3. */
+  GECKO_DAILY_USD?: string
 }
 
 export const nowSec = () => Math.floor(Date.now() / 1000)

@@ -73,3 +73,15 @@ CREATE TABLE IF NOT EXISTS live_duels (
 );
 CREATE INDEX IF NOT EXISTS live_duels_a ON live_duels (wallet_a, created_at);
 CREATE INDEX IF NOT EXISTS live_duels_b ON live_duels (wallet_b, created_at);
+-- Ask Gecko (17.16)
+CREATE TABLE IF NOT EXISTS gecko_usage (
+  wallet TEXT NOT NULL, day TEXT NOT NULL,
+  questions INTEGER NOT NULL DEFAULT 0,
+  input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+  busy_until INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (wallet, day)
+);
+CREATE TABLE IF NOT EXISTS gecko_turns (wallet TEXT NOT NULL, at INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS gecko_turns_w ON gecko_turns (wallet, at);
+CREATE TABLE IF NOT EXISTS gecko_log (wallet TEXT NOT NULL, at INTEGER NOT NULL, tool TEXT NOT NULL, input TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gecko_ip (ip TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, hour));

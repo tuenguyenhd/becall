@@ -40,7 +40,8 @@ export interface DuelStatus {
 export const getDuelTokens = (token: string) =>
   api<{ tokens: DuelToken[]; attribution: { text: string; url: string } }>('/v1/duel/tokens', { token })
 export const getDuelStatus = (token: string) => api<DuelStatus>('/v1/duel/status', { token })
-export const duelReady = (token: string, pref: string) => api<DuelStatus>('/v1/duel/ready', { token, body: { token: pref } })
+export const duelReady = (token: string, pref: string) =>
+  api<DuelStatus>('/v1/duel/ready', { token, body: { token: pref } })
 export const duelLeave = (token: string) => api<DuelStatus>('/v1/duel/leave', { token, method: 'POST' })
 export const duelBot = (token: string) => api<DuelStatus>('/v1/duel/bot', { token, method: 'POST' })
 export const duelPick = (token: string, side: Side, confidence: number) =>

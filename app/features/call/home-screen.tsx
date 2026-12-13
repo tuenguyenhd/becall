@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
@@ -112,11 +113,20 @@ export function HomeScreen() {
       <View style={styles.header}>
         <Text style={styles.brand}>BeCall</Text>
         {profile ? (
-          <Text style={styles.muted}>
+          <Text style={[styles.muted, { marginLeft: 'auto' }]}>
             Lv {profile.level} · {profile.exp} EXP · 🔥 {profile.streak}
             {profile.verifiedSeeker ? ' · ✓ Seeker' : ''}
           </Text>
         ) : null}
+        <Pressable
+          testID="open-gecko"
+          accessibilityLabel="Ask Gecko"
+          onPress={() => router.push('/gecko')}
+          hitSlop={10}
+          style={{ marginLeft: 12 }}
+        >
+          <GeckoIcon size={30} />
+        </Pressable>
       </View>
 
       {moves.map(({ move, mine }) => (

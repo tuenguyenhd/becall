@@ -44,7 +44,15 @@ export default function Index() {
     return (
       <>
         <View style={{ flex: 1 }}>
-          {tab === 'play' ? <HomeScreen /> : tab === 'duel' ? <DuelScreen /> : tab === 'board' ? <LeaderboardScreen /> : <ProfileScreen />}
+          {tab === 'play' ? (
+            <HomeScreen />
+          ) : tab === 'duel' ? (
+            <DuelScreen />
+          ) : tab === 'board' ? (
+            <LeaderboardScreen />
+          ) : (
+            <ProfileScreen />
+          )}
         </View>
         <View style={styles.tabBar}>
           {TABS.map((t) => (
