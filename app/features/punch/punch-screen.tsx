@@ -114,7 +114,7 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
       if (b.k === 'w') {
         mark(i, 'taken')
         youShake.go()
-        pop('you', pick(['BONK!', 'OOF!', 'BỐP!', 'OUCH!']), theme.danger)
+        pop('you', pick(['BONK!', 'OOF!', 'THWACK!', 'OUCH!']), theme.danger)
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
       } else mark(i, 'missed')
     })
