@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   proof: { color: theme.accent, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   status: { color: theme.muted, fontSize: 15, textAlign: 'center', fontWeight: '700' },
   row: { flexDirection: 'row', gap: 10 },
-  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
+  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 24, alignItems: 'center' },
   primaryText: { color: '#0d0f14', fontWeight: '900', fontSize: 17 },
   secondary: { borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center' },
   secondaryText: { color: theme.text, fontWeight: '800', fontSize: 15 },

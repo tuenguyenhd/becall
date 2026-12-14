@@ -1,8 +1,15 @@
 # BeCall
 
-**Out-trade a stranger in 5 minutes. CoinGecko referees.**
+**Meet traders, play degen games, prove every handshake on-chain.**
 
-BeCall is a native Android game for the Solana Seeker. The headline mode is the **Trading Duel**: you and another player each get 10,000 virtual USDC, the same coins and 5 minutes. Buy and sell at live CoinGecko on-chain prices; the best return wins. If nobody is waiting, play the **AI Trader** (powered by Claude) or Gecko Bot. Around it sit quick **Up or Down** prediction rounds, a wallet-signed Daily round, friends, chat and CoinGecko party games you can play solo or against friends. Every result is recorded on Solana devnet. No money is at stake: you play for EXP, levels, streaks and a place on the weekly boards.
+BeCall is a social game for the Solana Seeker. You meet other players through games built on live CoinGecko data, and every step of the friendship is a wallet signature:
+
+- **Shake to meet.** Shake your phone and meet a trader who is shaking too. You see their card: a headline, badges, Seeker status and their top 3 coins, priced by the CoinGecko API. You both sign with your wallets (Seed Vault on a Seeker) to connect, and the proof goes on Solana devnet.
+- **Play together.** The **Trading Duel** (10,000 virtual USDC each, the same coins, 5 minutes, live CoinGecko prices), four CoinGecko **party games**, and quick **Up or Down** rounds on SOL, SKR or any hot coin. No one around? Play the **AI Trader** (powered by Claude).
+- **Talk.** Safe quick chat at once. Text chat opens only when both players sign, per chat or once for everyone.
+- **Show off.** Spend EXP on headlines and badges for your card. Seeker and SKR holders unlock theirs free.
+
+No money is at stake: you play for EXP, levels, streaks and the weekly boards. Every duel result and every consent is recorded on Solana devnet.
 
 <p>
   <img src="docs/screens/v2-home.png" width="200" alt="Home: Trading Duel first" />
@@ -29,7 +36,9 @@ The app talks to the hosted backend; you need no keys to try it.
 | **Quick round** | 5 min | Up or Down on SOL, **SKR (the Seeker token)** or any trending coin that passes the duel checks. A new round every 5 minutes; everyone shares the same start and end price. +10 points and +20 EXP when right, streak bonuses at 3, 5 and 10. |
 | **Daily round** | 24 h | One trending Solana token a day. Your wallet signs the call as a memo on devnet. |
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
-| **Friends** | - | A social path: meet in a duel, both tap Connect, quick-chat with safe phrases, unlock text chat only if both agree, then rematch. Verified Seekers get their own board and full EXP from friend duels. |
+| **Shake to meet** | 90 s | Shake (or tap) to be matched with a player shaking at the same time. See their card: headline, badges, Seeker badge and top 3 coins (symbols only, from Solana mainnet balances priced by CoinGecko's `/networks/solana/tokens/multi`, only if they turned it on; coins you both hold are highlighted as an opener). Both sign a connect consent with their wallets or either skips. The fingerprint of both signatures is a devnet memo. Two players are not matched again for 6 hours after a skip. |
+| **My card** | - | A headline and up to 3 badges, bought with EXP. Spending never lowers your leaderboard EXP. Seeker items are free for verified Seekers (Seeker Genesis Token), SKR items for SKR holders. |
+| **Friends** | - | A social path: shake to meet or duel a stranger, both sign to connect, quick-chat with safe phrases, then unlock text chat: each player signs a consent with their wallet (or signs once for every connection), then rematch with a duel or a party game. Verified Seekers get their own board and full EXP from friend duels. |
 | **Party games** | 7 × 12 s | CoinGecko quizzes: **Guess the Ticker** (logo → ticker), **Higher or Lower** (bigger market cap), **Name That Chart** (unlabelled 7-day chart), **Rug or Rich** (real coin stats: would it pass BeCall's safety checks?). Solo for fun, or send your round to a connection: same questions, beat the score within 24 h. The server keeps the answers and times each question from when it is sent. Own leaderboard tab. |
 | **Ask Gecko** | - | Ask about any Solana token; answers use live CoinGecko data. Information, not advice. |
 
@@ -37,7 +46,7 @@ The app talks to the hosted backend; you need no keys to try it.
 
 **Boards.** Overall, Trading, Prediction, Party (games) and Verified Seekers, weekly, plus all time.
 
-**Built for Seeker.** SKR, the Seeker token, is pinned next to SOL in the coin picker and Quick rounds, and is the answer to one question in every party-game round. Verified Seekers get their own board and full EXP from friend duels.
+**Built for Seeker.** Every social step is a wallet signature, made in Seed Vault on a Seeker: sign in (Sign in with Solana), the Daily round memo, connecting after Shake to meet, and opening text chat. The Seeker Genesis Token verifies a player: a badge on their card, free Seeker card items, their own board and full EXP from friend duels. SKR, the Seeker token, is pinned next to SOL in the coin picker and Quick rounds, is the answer to one question in every party-game round, and SKR holders unlock their own card items.
 
 ## Fair play: how the gaps work
 
