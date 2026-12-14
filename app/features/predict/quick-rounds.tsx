@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, ScrollView, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { CrowdBar } from '@/components/crowd-bar'
 import { theme } from '@/constants/theme'
+import { getCoinLists } from '@/features/trade/trade-api'
 import { useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
 import { formatError } from '@/utils/format-error'
@@ -35,9 +36,10 @@ export interface PredictLobby {
   live: Round | null
   lastResult: Round | null
   streak: number
+  symbol?: string
 }
 
-type Asset = 'SOL' | 'SKR'
+type Asset = string // 'SOL', 'SKR' or a coin address
 const getLobby = (token: string, asset: Asset) => api<PredictLobby>(`/v1/predict/lobby?asset=${asset}`, { token })
 const enter = (token: string, roundId: string, pick: 'UP' | 'DOWN') =>
   api<PredictLobby>('/v1/predict/enter', { token, body: { roundId, pick } })
@@ -54,6 +56,32 @@ export function QuickRounds() {
   const { token } = useSession()
   const qc = useQueryClient()
   const [asset, setAsset] = useState<Asset>('SOL')
+  // Any coin that passes the duel checks can have a round: SOL and SKR (Seeker) first, then today's trending coins.
+  const lists = useQuery({ queryKey: ['coin-lists', token], queryFn: () => getCoinLists(token!), enabled: !!token, staleTime: 300_000 })
+  const choices = [
+    { key: 'SOL', label: '$SOL' },
+    { key: 'SKR', label: '$SKR · Seeker' },
+    ...(lists.data?.trending ?? [])
+      .filter((c) => c.playable && (c.trades1h ?? 0) >= 120)
+      .map((c) => ({ key: c.address, label: `$${c.symbol}` })),
+  ]
+  const chipRow = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.assetRow}>
+      {choices.map((a) => (
+        <Pressable
+          key={a.key}
+          testID={`quick-asset-${a.label}`}
+          onPress={() => {
+            void Haptics.selectionAsync()
+            setAsset(a.key)
+          }}
+          style={[styles.assetChip, asset === a.key && styles.assetOn]}
+        >
+          <Text style={[styles.assetText, asset === a.key && { color: theme.bg }]}>{a.label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  )
   const q = useQuery({
     queryKey: ['predict', token, asset],
     queryFn: () => getLobby(token!, asset),
@@ -72,6 +100,7 @@ export function QuickRounds() {
   if (!l)
     return (
       <View style={styles.card}>
+        {chipRow}
         {q.isLoading ? (
           <ActivityIndicator color={theme.accent} />
         ) : (
@@ -99,29 +128,13 @@ export function QuickRounds() {
         <Text style={styles.title}>QUICK ROUND</Text>
         {l.streak >= 2 ? <Text style={styles.streak}>🔥 {l.streak} in a row</Text> : null}
       </View>
-      <View style={styles.assetRow}>
-        {(['SOL', 'SKR'] as const).map((a) => (
-          <Pressable
-            key={a}
-            testID={`quick-asset-${a}`}
-            onPress={() => {
-              void Haptics.selectionAsync()
-              setAsset(a)
-            }}
-            style={[styles.assetChip, asset === a && styles.assetOn]}
-          >
-            <Text style={[styles.assetText, asset === a && { color: theme.bg }]}>
-              {a === 'SKR' ? '$SKR · Seeker' : '$SOL'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {chipRow}
       <Text style={styles.muted}>
         A new round every 5 minutes. Up or Down from the bell at {time(n.tStart)} to {time(n.tEnd)}. Right = +
         {n.reward.points} points, +{n.reward.exp} EXP.
       </Text>
       <Text style={styles.text}>
-        Now {price(l.indicativePrice)}{' '}
+        {l.symbol ? `$${l.symbol}` : ''} now {price(l.indicativePrice)}{' '}
         <Text style={styles.muted}>(indicative; the start price is set at the bell)</Text>
       </Text>
       {n.you ? (

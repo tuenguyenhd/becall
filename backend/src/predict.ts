@@ -3,7 +3,8 @@
 import { Env, nowSec, utcDay } from './env'
 import { entriesOpen, ENTRY_LOCK, latestPrice, openRoundStart, priceFor, QUICK_LENGTH, QUICK_PUSH, roundOutcome, sha256Hex } from './fairplay'
 import { anchorMemo } from './memo'
-import { registerAsset, snapshots, SOL, watch } from './oracle'
+import { hasRoom, registerAsset, snapshots, SOL, watch } from './oracle'
+import { checkCoin, LIVELY_TRADES_1H } from './coins'
 
 export const QUICK_POINTS = 10
 export const QUICK_EXP = 20
@@ -43,19 +44,35 @@ interface RoundRow {
 
 /** SKR: the Solana Mobile / Seeker token. Its rounds run on the same clock as SOL's. */
 export const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
-export type QuickAsset = 'SOL' | 'SKR'
-export const QUICK_ASSETS: Record<QuickAsset, string> = { SOL, SKR }
-export const quickAsset = (x: unknown): QuickAsset => (x === 'SKR' ? 'SKR' : 'SOL')
+/** A Quick round coin: SOL and SKR always; any other coin that passes the duel checks right now. */
+export interface QuickAsset {
+  key: string // 'SOL', 'SKR' or the coin's address
+  address: string
+  symbol: string
+}
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+export async function quickAsset(env: Env, x: unknown): Promise<QuickAsset> {
+  if (x === undefined || x === null || x === '' || x === 'SOL' || x === SOL) return { key: 'SOL', address: SOL, symbol: 'SOL' }
+  if (x === 'SKR' || x === SKR) return { key: 'SKR', address: SKR, symbol: 'SKR' }
+  if (typeof x !== 'string' || !BASE58.test(x)) throw new PredictError(400, 'Pick a coin.')
+  // Same bar as a Trading Duel coin: safety checks plus a busy pool, so the shared start and end prices are real.
+  const c = await checkCoin(env, x).catch(() => null)
+  if (!c) throw new PredictError(404, 'CoinGecko does not know this coin.')
+  if (!c.playable) throw new PredictError(409, c.reason ?? 'Not playable.')
+  if ((c.trades1h ?? 0) < LIVELY_TRADES_1H) throw new PredictError(409, `Too quiet right now: under ${LIVELY_TRADES_1H} trades in the last hour.`)
+  return { key: x, address: x, symbol: c.symbol }
+}
 // SOL keeps its original ids, so old rounds and memos stay valid.
-const roundId = (tStart: number, asset: QuickAsset = 'SOL') => (asset === 'SOL' ? `quick:${tStart}` : `quick-skr:${tStart}`)
+const roundId = (tStart: number, a: Pick<QuickAsset, 'key'> = { key: 'SOL' }) =>
+  a.key === 'SOL' ? `quick:${tStart}` : a.key === 'SKR' ? `quick-skr:${tStart}` : `quick-${a.key}:${tStart}`
 
 async function ensureRound(env: Env, tStart: number, asset: QuickAsset) {
-  const a = await registerAsset(env, QUICK_ASSETS[asset])
+  const a = await registerAsset(env, asset.address)
   await env.DB.prepare(
     `INSERT OR IGNORE INTO prediction_rounds (id, challenge, address, symbol, image, t_start, length_s, status)
      VALUES (?, 'quick', ?, ?, ?, ?, ?, 'open')`,
   )
-    .bind(roundId(tStart, asset), a.address, asset, a.image, tStart, QUICK_LENGTH)
+    .bind(roundId(tStart, asset), a.address, asset.symbol, a.image, tStart, QUICK_LENGTH)
     .run()
   return (await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(tStart, asset)).first<RoundRow>())!
 }
@@ -106,13 +123,13 @@ async function roundView(env: Env, r: RoundRow, wallet: string, now: number) {
 }
 
 export async function lobby(env: Env, wallet: string, assetIn: unknown = 'SOL') {
-  const asset = quickAsset(assetIn)
-  const address = QUICK_ASSETS[asset]
+  const asset = await quickAsset(env, assetIn)
+  const address = asset.address
   const now = nowSec()
   const nextStart = openRoundStart(now, QUICK_LENGTH)
   const next = await ensureRound(env, nextStart, asset)
   // Keep sampling the coin while someone looks at it, so the indicative price is live.
-  await watch(env, [address], now + 180).catch(() => undefined)
+  if (await hasRoom(env, [address])) await watch(env, [address], now + 180).catch(() => undefined)
   const liveStart = Math.floor(now / QUICK_LENGTH) * QUICK_LENGTH
   const live = await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(liveStart, asset)).first<RoundRow>()
   // The round whose entries just closed (starting within a minute) is also shown, locked.
@@ -128,8 +145,8 @@ export async function lobby(env: Env, wallet: string, assetIn: unknown = 'SOL') 
   const streak = await currentStreak(env, wallet)
   return {
     serverNow: now,
-    asset,
-    assets: Object.keys(QUICK_ASSETS),
+    asset: asset.key,
+    symbol: asset.symbol,
     indicativePrice: price?.price ?? null,
     next: await roundView(env, next, wallet, now),
     locked: locked ? await roundView(env, locked, wallet, now) : null,
@@ -146,6 +163,8 @@ export async function enter(env: Env, wallet: string, body: { roundId?: unknown;
   if (!r || r.challenge !== 'quick') throw new PredictError(404, 'Round not found.')
   // Server time only: entries close one fill gap before the start price.
   if (!entriesOpen(now, r.t_start)) throw new PredictError(409, 'Entries for this round are closed. Join the next one.')
+  // Every coin in play is priced each slot; when the oracle is full, new coins wait.
+  if (!(await hasRoom(env, [r.address]))) throw new PredictError(409, 'Too many coins in play right now. Try SOL or SKR.')
   const ins = await env.DB.prepare(
     'INSERT OR IGNORE INTO prediction_entries (round_id, wallet, pick, submitted_at) VALUES (?, ?, ?, ?)',
   )
@@ -153,7 +172,7 @@ export async function enter(env: Env, wallet: string, body: { roundId?: unknown;
     .run()
   if (!ins.meta.changes) throw new PredictError(409, "You're already in this round. Entries can't be changed.")
   await watch(env, [r.address], r.t_start + QUICK_LENGTH + 300)
-  return lobby(env, wallet, r.symbol)
+  return lobby(env, wallet, r.address)
 }
 
 async function currentStreak(env: Env, wallet: string) {
@@ -174,10 +193,18 @@ async function currentStreak(env: Env, wallet: string) {
 /** Run by the oracle tick: take start prices at the bell and settle finished rounds. */
 export async function predictTick(env: Env, now = nowSec()) {
   const due = await env.DB.prepare(
-    "SELECT * FROM prediction_rounds WHERE challenge = 'quick' AND ((status = 'open' AND t_start <= ?) OR (status = 'live' AND t_start + length_s <= ?)) ORDER BY t_start LIMIT 10",
+    `SELECT * FROM prediction_rounds r WHERE challenge = 'quick' AND ((status = 'open' AND t_start <= ?) OR (status = 'live' AND t_start + length_s <= ?))
+     AND EXISTS (SELECT 1 FROM prediction_entries e WHERE e.round_id = r.id) ORDER BY t_start LIMIT 10`,
   )
     .bind(now, now)
     .all<RoundRow>()
+  // Rounds nobody entered (any coin can have one) close in one go, so they never crowd out real ones.
+  await env.DB.prepare(
+    `UPDATE prediction_rounds SET status = 'void', settled_at = ? WHERE challenge = 'quick' AND status = 'open' AND t_start + length_s < ?
+     AND NOT EXISTS (SELECT 1 FROM prediction_entries e WHERE e.round_id = prediction_rounds.id)`,
+  )
+    .bind(now, now)
+    .run()
   for (const r of due.results) {
     const entries = await env.DB.prepare('SELECT COUNT(*) AS n FROM prediction_entries WHERE round_id = ?').bind(r.id).first<{ n: number }>()
     if (!entries?.n) {
