@@ -9,7 +9,7 @@ import { ellipsify } from '@/utils/ellipsify'
 import { formatCountdown } from '@/utils/format'
 import { formatError } from '@/utils/format-error'
 
-type Scope = 'week' | 'trading' | 'prediction' | 'verified' | 'all'
+type Scope = 'week' | 'trading' | 'prediction' | 'social' | 'verified' | 'all'
 interface Board {
   scope: Scope
   weekEnds: number
@@ -28,6 +28,7 @@ const TABS: { scope: Scope; label: string }[] = [
   { scope: 'week', label: 'Overall' },
   { scope: 'trading', label: 'Trading' },
   { scope: 'prediction', label: 'Prediction' },
+  { scope: 'social', label: 'Party 🎮' },
   { scope: 'verified', label: 'Seekers ✓' },
   { scope: 'all', label: 'All time' },
 ]
@@ -36,6 +37,7 @@ const DESCRIBE: Record<Scope, string> = {
   week: 'EXP this week from Trading Duels, rounds and calls',
   trading: 'EXP from Trading Duels this week',
   prediction: 'EXP from Daily, Quick and Big Move rounds this week',
+  social: 'EXP from party games this week: solo rounds and beating friends',
   verified: 'Overall this week, wallets holding a Seeker Genesis Token',
   all: 'All EXP from real games, no practice',
 }

@@ -17,6 +17,7 @@ export default function RootLayout() {
         />
         <Stack.Screen name="chat/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="punch" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="game" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
       </Stack>
       <StatusBar style="light" />
     </AppProviders>

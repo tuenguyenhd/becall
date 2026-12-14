@@ -17,6 +17,8 @@ import {
   challengeTrade,
 } from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
+import { GamesHub } from '@/features/games/games-hub'
+import { SocialPath } from '@/features/social/social-path'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatError } from '@/utils/format-error'
 
@@ -34,7 +36,7 @@ export function useConnections() {
 
 /** Connected players, duel challenges and chats. */
 export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
-  const { token } = useSession()
+  const { token, profile } = useSession()
   const qc = useQueryClient()
   const q = useConnections()
   const [error, setError] = useState<string | null>(null)
@@ -96,6 +98,8 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
       }
     >
       <Text style={styles.title}>Friends</Text>
+      <SocialPath list={list} verifiedSeeker={!!profile?.verifiedSeeker} />
+      <GamesHub />
       <FighterPicker />
       <Pressable testID="spar-bot" onPress={() => router.push('/punch?bot=1')} style={styles.spar}>
         <GeckoIcon size={40} />

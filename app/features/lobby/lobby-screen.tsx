@@ -5,6 +5,7 @@ import { router } from 'expo-router'
 import React, { ReactNode } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
+import { useGamesHub } from '@/features/games/games-hub'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { InfoSheet } from '@/components/info-sheet'
 import { theme } from '@/constants/theme'
@@ -61,6 +62,7 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
     enabled: !!token,
     refetchInterval: 30_000,
   })
+  const games = useGamesHub()
   const board = useQuery({
     queryKey: ['board', 'week', token],
     queryFn: () =>
@@ -261,6 +263,19 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           line="30-second boxing vs a friend or Gecko Bot"
           status="Spar now"
           onPress={() => router.push('/punch?bot=1')}
+        />
+        <Tile
+          testID="lobby-games"
+          icon={<Text style={{ fontSize: 22 }}>🎮</Text>}
+          title="Party games"
+          line="Guess the Ticker · Higher or Lower · Rug or Rich"
+          status={
+            games.data?.inbox.length
+              ? `${games.data.inbox[0].from.name} challenged you`
+              : 'Solo or vs friends'
+          }
+          badge={games.data?.inbox.length ? { text: `${games.data.inbox.length} NEW`, color: theme.hot } : undefined}
+          onPress={() => tap({ tab: 'friends' })}
         />
         <Tile
           testID="lobby-move"
