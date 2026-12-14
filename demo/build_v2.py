@@ -95,11 +95,11 @@ def segment(i, seg):
     if seg.get('end'):
         tf = os.path.join(out, f'e{i:02d}.txt')
         open(tf, 'w').write('github.com/tuenguyenhd/becall/releases')
-        txt.append(f"drawtext=fontfile='{esc(FONT)}':textfile='{esc(tf)}':fontsize=40:fontcolor={LIME}:x=1150:y=h-180")
+        txt.append(f"drawtext=fontfile='{esc(FONT)}':textfile='{esc(tf)}':fontsize=30:fontcolor={LIME}:x=1150:y=h-190")
     if label:
         tf = os.path.join(out, f'l{i:02d}.txt')
         open(tf, 'w').write(label)
-        txt.append(f"drawtext=fontfile='{esc(FONT)}':textfile='{esc(tf)}':fontsize=30:fontcolor=white:"
+        txt.append(f"drawtext=fontfile='{esc(FONT)}':textfile='{esc(tf)}':fontsize=24:fontcolor=white:"
                    f"box=1:boxcolor=black@0.55:boxborderw=14:x=1150:y=h-110")
     txt.append(f"drawtext=fontfile='{esc(FONT)}':text='Voice\\: text-to-speech':fontsize=22:fontcolor=white@0.45:x=w-text_w-30:y=24")
     vf += ',' + ','.join(txt)
