@@ -39,7 +39,7 @@ describe('questions', () => {
     }
   })
   it('puts SKR (the Seeker token) in every quiz round, once', () => {
-    const withSkr = [...coins, { ...coins[0], id: 'solana-mobile', symbol: 'SKR', name: 'Seeker' }]
+    const withSkr = [...coins, { ...coins[0], id: 'seeker', symbol: 'SKR', name: 'Seeker' }]
     for (const kind of ['ticker', 'higher', 'chart'] as const)
       for (const seed of [1, 2, 3]) {
         const qs = buildQuestions(kind, seed, withSkr)

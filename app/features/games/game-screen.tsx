@@ -21,6 +21,7 @@ import {
 } from '@/features/games/games-api'
 import { getConnections } from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
+import { ApiError } from '@/utils/api'
 import { formatError } from '@/utils/format-error'
 
 const ANSWER_MS = 12_000
@@ -37,6 +38,8 @@ export function GameScreen({ kind, challengeId, playId }: { kind?: GameKind; cha
   const [busy, setBusy] = useState(false)
   const [showDone, setShowDone] = useState(false)
   const started = useRef(false)
+  // One answer per question, even if the timer and a tap fire together.
+  const answering = useRef(-1)
 
   const ask = useCallback(
     async (id: string) => {
@@ -69,7 +72,8 @@ export function GameScreen({ kind, challengeId, playId }: { kind?: GameKind; cha
   }, [token, kind, challengeId, playId, ask])
 
   const pick = async (i: number) => {
-    if (!play || !asked || answered || busy) return
+    if (!play || !asked || answered || busy || answering.current === asked.step) return
+    answering.current = asked.step
     setBusy(true)
     try {
       const a = await answerQuestion(token!, play.id, i)
@@ -84,7 +88,17 @@ export function GameScreen({ kind, challengeId, playId }: { kind?: GameKind; cha
         void qc.invalidateQueries({ queryKey: ['profile'] })
       }
     } catch (e) {
-      setError(formatError(e))
+      if (e instanceof ApiError && e.status === 409) {
+        // Already answered (or timed out) on the server: pick up where the server is.
+        try {
+          const p = await getGame(token!, play.id)
+          setPlay(p)
+          if (p.status === 'playing') await ask(p.id)
+          else setShowDone(true)
+        } catch (e2) {
+          setError(formatError(e2))
+        }
+      } else setError(formatError(e))
     } finally {
       setBusy(false)
     }
