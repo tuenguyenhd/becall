@@ -7,19 +7,21 @@ import type { Connection } from '@/features/social/social-api'
  * both tap Connect, send quick chat, then unlock text chat (both agree) and challenge each other.
  */
 export function SocialPath({ list, verifiedSeeker }: { list: Connection[]; verifiedSeeker: boolean }) {
-  const steps = [
+  const raw = [
     { k: 'Meet', d: 'Duel or punch-off a stranger', done: list.length > 0 },
     { k: 'Connect', d: 'You both tap 🤝', done: list.length > 0 },
     { k: 'Quick chat', d: 'GG, rematch? Safe phrases', done: list.some((c) => c.lastMessage) },
     { k: 'Unlock text', d: 'Both agree to free text', done: list.some((c) => c.text === 'on') },
     { k: 'Squad up', d: 'Duels, punch-offs, party games', done: list.length >= 3 },
   ]
+  // A step counts once every step before it is done, so the path fills left to right.
+  const steps = raw.map((s, i) => ({ ...s, done: raw.slice(0, i + 1).every((x) => x.done) }))
   const at = steps.findIndex((s) => !s.done)
   return (
     <View style={styles.card}>
       <View style={styles.head}>
         <Text style={styles.title}>YOUR SOCIAL PATH</Text>
-        <Text style={[styles.badge, verifiedSeeker ? styles.badgeOn : null]}>{verifiedSeeker ? '✓ SEEKER' : 'SEEKER: NOT VERIFIED'}</Text>
+        <Text style={[styles.badge, verifiedSeeker ? styles.badgeOn : null]}>{verifiedSeeker ? '✓ SEEKER' : 'NO SEEKER YET'}</Text>
       </View>
       <View style={styles.row}>
         {steps.map((s, i) => (
@@ -42,7 +44,7 @@ export function SocialPath({ list, verifiedSeeker }: { list: Connection[]; verif
 const styles = StyleSheet.create({
   card: { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: theme.radius, padding: 14, gap: 10 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: theme.text, fontFamily: theme.comic, fontSize: 22, letterSpacing: 1 },
+  title: { color: theme.text, fontFamily: theme.comic, fontSize: 21, letterSpacing: 0.5, flexShrink: 1 },
   badge: { color: theme.muted, fontSize: 11, fontWeight: '800', borderWidth: 1, borderColor: theme.cardBorder, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
   badgeOn: { color: theme.accent, borderColor: theme.accent },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
