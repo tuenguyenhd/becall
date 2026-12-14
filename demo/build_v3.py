@@ -6,7 +6,7 @@ The voice is already made (voice/narrate.py: VoxCPM2, local) as voice/lines/<id>
 are sped up to fit its voice when they run long (and the speed is shown), or hold their last frame.
 
 Usage: python3 build_v3.py v3.json        -> out/becall-demo-v3.mp4 + .srt
-       python3 build_v3.py v4.json --cut v4  -> out/becall-demo-v4.mp4 (v4-script.md, voice/lines-v4)
+       python3 build_v3.py v4.json --cut v4  -> out/becall-demo-v4.mp4 (v4-script.md, voice/lines-v4); same for v5, v6
        python3 build_v3.py v3.json --only 4
 """
 import argparse, json, os, subprocess, textwrap, wave

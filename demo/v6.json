@@ -1,0 +1,325 @@
+{
+ "segments": [
+  {
+   "ids": [
+    "1"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec2.mp4",
+     "start": 0.5,
+     "end": 4
+    }
+   ],
+   "label": "LG phone \u00b7 release build \u00b7 live duel"
+  },
+  {
+   "ids": [
+    "2"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 24,
+     "end": 29.5
+    }
+   ]
+  },
+  {
+   "ids": [
+    "3"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 0.5,
+     "end": 5
+    }
+   ],
+   "color": "#ff3d7f"
+  },
+  {
+   "ids": [
+    "4"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 45,
+     "end": 47.5
+    },
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 84,
+     "end": 86.5
+    }
+   ],
+   "label": "AI Trader: Claude, same rules"
+  },
+  {
+   "ids": [
+    "5"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 97,
+     "end": 101
+    },
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 156,
+     "end": 159,
+     "zoom": [
+      0,
+      1250,
+      1080,
+      1090
+     ]
+    }
+   ],
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "6"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec6.mp4",
+     "start": 22,
+     "end": 24.5,
+     "zoom": [
+      0,
+      900,
+      1080,
+      1000
+     ]
+    },
+    {
+     "src": "clips/v3/rec6.mp4",
+     "start": 64,
+     "end": 66.5,
+     "zoom": [
+      0,
+      1000,
+      1080,
+      750
+     ]
+    }
+   ],
+   "label": "Solana devnet",
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "7"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_meet2.mp4",
+     "start": 2.5,
+     "end": 6.8
+    },
+    {
+     "src": "clips/v4/s_meet2.mp4",
+     "start": 8.5,
+     "end": 11.5
+    }
+   ],
+   "color": "#ff3d7f",
+   "label": "Shake or tap"
+  },
+  {
+   "ids": [
+    "8"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_meet2.mp4",
+     "start": 14.2,
+     "end": 17.6,
+     "zoom": [
+      0,
+      250,
+      1080,
+      1100
+     ]
+    },
+    {
+     "src": "clips/v4/s_card.mp4",
+     "start": 3.2,
+     "end": 5.6,
+     "zoom": [
+      0,
+      250,
+      1080,
+      900
+     ]
+    }
+   ],
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "9"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_meet2.mp4",
+     "start": 18.5,
+     "end": 24.7,
+     "zoom": [
+      0,
+      250,
+      1080,
+      1150
+     ]
+    }
+   ],
+   "label": "Other player: a test wallet",
+   "color": "#c3f53c"
+  },
+  {
+   "ids": [
+    "10"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_card.mp4",
+     "start": 6,
+     "end": 10
+    },
+    {
+     "src": "clips/v4/s_card.mp4",
+     "start": 14.5,
+     "end": 17
+    }
+   ],
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "11"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_chat.mp4",
+     "start": 1.8,
+     "end": 6.6
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "12"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 8,
+     "end": 10
+    },
+    {
+     "src": "clips/v4/g_ticker.mp4",
+     "start": 4.5,
+     "end": 7
+    },
+    {
+     "src": "clips/v4/g_higher.mp4",
+     "start": 14,
+     "end": 17
+    },
+    {
+     "src": "clips/v4/g_chart.mp4",
+     "start": 10,
+     "end": 12.5
+    }
+   ],
+   "label": "Live CoinGecko data",
+   "color": "#c6f432"
+  },
+  {
+   "ids": [
+    "13"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/g_rug.mp4",
+     "start": 3,
+     "end": 9
+    }
+   ],
+   "color": "#ff3d7f"
+  },
+  {
+   "ids": [
+    "14"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/g_challenge.mp4",
+     "start": 1.5,
+     "end": 5
+    },
+    {
+     "src": "clips/v4/g_challenge.mp4",
+     "start": 12.5,
+     "end": 14.5
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "15"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_board.mp4",
+     "start": 17,
+     "end": 19.5
+    },
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 3,
+     "end": 5.6,
+     "zoom": [
+      0,
+      300,
+      1080,
+      950
+     ]
+    }
+   ],
+   "label": "Test wallets",
+   "color": "#c3f53c"
+  },
+  {
+   "ids": [
+    "16"
+   ],
+   "full": true,
+   "shots": [
+    {
+     "src": "clips/v4/cards/mainnet.png",
+     "dur": 8
+    }
+   ]
+  },
+  {
+   "ids": [
+    "17"
+   ],
+   "full": true,
+   "hold": 2.0,
+   "shots": [
+    {
+     "src": "clips/v5/cards/end.png",
+     "dur": 5.5
+    }
+   ]
+  }
+ ]
+}

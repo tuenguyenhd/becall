@@ -1,0 +1,4 @@
+7	5.12s	Then make friends. Shake your phone, or tap the button, and you meet a trader who is shaking too.
+	heard: Then make friends. Shake your phone or tap the button and you need a trader who is shaking too.
+7	4.64s	Then make friends. Shake your phone, or tap the button, and you meet a trader who is shaking too.
+	heard: Then make friends, shake your phone or tap the button and you meet a trader who is shaking too.
