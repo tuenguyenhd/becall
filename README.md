@@ -69,7 +69,7 @@ Cash and coins are reserved when an order is sent, orders are spaced at least 5 
 
 ## How CoinGecko API is used
 
-CoinGecko data is the referee: it lists the coins, prices every fill, settles every round and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen with CoinGecko data carries "On-chain data provided by GeckoTerminal · Powered by CoinGecko API".
+CoinGecko data is the referee and the conversation: it lists the coins, prices every fill, settles every round, feeds the party games, prices the top coins on player cards and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen with CoinGecko data carries "On-chain data provided by GeckoTerminal · Powered by CoinGecko API".
 
 | Endpoint (Pro API) | Used for |
 |---|---|
@@ -81,6 +81,9 @@ CoinGecko data is the referee: it lists the coins, prices every fill, settles ev
 | `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | The 48-hour chart on the Daily card, charts in Ask Gecko |
 | `/onchain/pools/megafilter` | Finding sharp moves for Big Move |
 | `/onchain/search/pools` | Ask Gecko: finding the token a player asks about |
+| `/onchain/networks/solana/tokens/multi/{addresses}` | Top 3 coins on a player card: prices, symbols and logos for a wallet's balances (30 per call) |
+| `/coins/markets` (categories `solana-meme-coins`, `solana-ecosystem`, with sparklines) | Party games: logos, market caps and 7-day charts |
+| `/onchain/networks/solana/new_pools` | Rug or Rich: fresh coins to check |
 
 ## How Claude is used
 
@@ -91,8 +94,10 @@ The AI Trader calls `claude-haiku-5-5` through the Anthropic SDK, with a 4-secon
 - **Scaffolded** from the official template (`npx solana-mobile@latest create`), Expo / React Native, built as a native Android APK.
 - **Sign in with Solana** through Mobile Wallet Adapter / Seeker Connect: one approval, verified on the backend.
 - **On-chain records:** the Daily round is a memo transaction signed by the player's wallet. Trading Duels and Quick rounds are anchored by BeCall's devnet key with the order-log hash, and every result links to the explorer.
+- **Signed consent, not taps:** connecting after Shake to meet and opening text chat each need an ed25519 message signature from both wallets (Seed Vault on Seeker). The server checks the signature against the exact consent text (wallets, match or chat, time; older than 10 minutes is refused) and anchors a SHA-256 fingerprint of both signatures as a devnet memo.
+- **Wallet-aware cards:** the top 3 coins on a player card are read from the wallet's mainnet token accounts (SPL and Token-2022) and priced by CoinGecko; only symbols are shown, and only by choice.
 - **Seeker Genesis Token:** checked on mainnet. Holders get a Verified badge, their own board and can choose to match only other verified Seekers.
-- **Built for the phone:** haptics on every fill and result, hold-to-call, a daily reminder.
+- **Built for the phone:** shake to meet (accelerometer), haptics on every fill, match and result, hold-to-call, a daily reminder.
 
 ## Safety
 
