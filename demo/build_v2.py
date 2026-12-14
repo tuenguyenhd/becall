@@ -94,7 +94,7 @@ def segment(i, seg):
         txt.append(f"drawtext=fontfile='{esc(FONT)}':text='BeCall':fontsize=120:fontcolor={LIME}:x=1150:y=150")
     if seg.get('end'):
         tf = os.path.join(out, f'e{i:02d}.txt')
-        open(tf, 'w').write('github.com/tuenguyenhd/becall')
+        open(tf, 'w').write('github.com/tuenguyenhd/becall/releases')
         txt.append(f"drawtext=fontfile='{esc(FONT)}':textfile='{esc(tf)}':fontsize=40:fontcolor={LIME}:x=1150:y=h-180")
     if label:
         tf = os.path.join(out, f'l{i:02d}.txt')
