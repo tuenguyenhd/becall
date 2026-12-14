@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PriceChart } from '@/components/price-chart'
@@ -169,9 +169,16 @@ function QuestionView({
     if (out && !busy) onPick(-1)
   }, [out, busy, onPick])
   const two = q.options.length === 2
+  // After an answer, bring the verdict into view (Rug or Rich's stats card fills the screen).
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
+  useEffect(() => {
+    if (!answered) return
+    const t = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60)
+    return () => clearTimeout(t)
+  }, [answered])
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}>
         <Text style={styles.step}>
           QUESTION {asked.step + 1} OF {asked.of}
         </Text>
