@@ -113,12 +113,25 @@ export async function takeSnapshot(env: Env, now = nowSec()) {
     .bind(slot, ...todo.map((a) => a.address))
     .all<{ address: string; price: number }>()
   const prev = new Map(prevs.results.map((r) => [r.address, r.price]))
+  const raws = await env.DB.prepare(
+    `SELECT address, price FROM price_snapshots WHERE slot = ? AND address IN (${todo.map(() => '?').join(',')})`,
+  )
+    .bind(slot - SLOT, ...todo.map((a) => a.address))
+    .all<{ address: string; price: number | null }>()
+  const prevRaw = new Map(raws.results.map((r) => [r.address, r.price]))
   await env.DB.batch(
     todo.map((a) => {
       const p = byPool.get(a.pool)
       const price = p ? cg.priceInPool(a.address, p) : null
       const liquidity = p ? (cg.num(p.attributes.reserve_in_usd) ?? a.liquidity) : a.liquidity
-      const valid = isValidSnapshot({ slot, fetchedAt, price, prev: prev.get(a.address) ?? null, liquidity })
+      const valid = isValidSnapshot({
+        slot,
+        fetchedAt,
+        price,
+        prev: prev.get(a.address) ?? null,
+        prevRaw: prevRaw.get(a.address) ?? null,
+        liquidity,
+      })
       return env.DB.prepare(
         'INSERT OR IGNORE INTO price_snapshots (slot, address, price, fetched_at, valid) VALUES (?, ?, ?, ?, ?)',
       ).bind(slot, a.address, price, fetchedAt, valid ? 1 : 0)

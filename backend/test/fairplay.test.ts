@@ -93,6 +93,14 @@ describe('snapshot validity', () => {
     expect(isValidSnapshot({ slot: 0, fetchedAt: 3, price: 11.6, prev: 10, liquidity: 5e6 })).toBe(false) // > 15% deep pool
     expect(isValidSnapshot({ slot: 0, fetchedAt: 3, price: 11.6, prev: 10, liquidity: 2e5 })).toBe(true) // < 30% thin pool
   })
+  it('accepts a big move once two readings in a row agree, never a one-tick spike', () => {
+    // A launch doubles: the first reading is held back, the second confirms it.
+    expect(isValidSnapshot({ slot: 15, fetchedAt: 18, price: 20, prev: 10, prevRaw: 10, liquidity: 5e4 })).toBe(false)
+    expect(isValidSnapshot({ slot: 30, fetchedAt: 33, price: 21, prev: 10, prevRaw: 20, liquidity: 5e4 })).toBe(true)
+    // A spike that comes back is never used.
+    expect(isValidSnapshot({ slot: 30, fetchedAt: 33, price: 10.2, prev: 10, prevRaw: 20, liquidity: 5e4 })).toBe(true)
+    expect(isValidSnapshot({ slot: 30, fetchedAt: 33, price: 40, prev: 10, prevRaw: 20, liquidity: 5e4 })).toBe(false)
+  })
   it('marks a coin stale after 90 s without a price change', () => {
     const flat = [0, 15, 30, 45, 60, 75, 90, 105].map((t) => snap(t, 5))
     expect(isStale(flat, 105)).toBe(true)
