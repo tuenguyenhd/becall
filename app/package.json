@@ -69,6 +69,9 @@
     "web": "expo start --web"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/open-peeps": "^9.4.3",
+    "@expo-google-fonts/bangers": "^0.4.1",
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",

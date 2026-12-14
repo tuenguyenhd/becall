@@ -9,19 +9,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { GeckoIcon } from '@/components/gecko-icon'
+import { PeepFace } from '@/components/peep-face'
 import { theme } from '@/constants/theme'
 import type { DuelView } from '@/features/duel/duel-api'
 import { ellipsify } from '@/utils/ellipsify'
 
 /** A move this far against your pick empties your health bar. Health is only a picture of the real price move. */
 export const KO_PCT = 0.2
-
-const FACES = ['🐸', '🦍', '🐶', '🐱', '🦊', '🐵', '🐻', '🐼', '🦄', '🐲', '🐷', '🐳']
-export function faceFor(wallet: string) {
-  let h = 0
-  for (const ch of wallet) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return FACES[h % FACES.length]
-}
 
 export function opponentName(d: DuelView) {
   return d.opponent.bot ? d.opponent.name : (d.opponent.handle ?? ellipsify(d.opponent.wallet))
@@ -34,10 +28,10 @@ export function health(side: 'UP' | 'DOWN' | null | undefined, move: number) {
   return Math.round(100 - Math.max(0, Math.min(1, against / KO_PCT)) * 100)
 }
 
-function Avatar({ face, bot, ring }: { face: string | null; bot?: boolean; ring: string }) {
+function Avatar({ wallet, bot, ring }: { wallet: string; bot?: boolean; ring: string }) {
   return (
     <View style={[styles.avatar, { borderColor: ring }]}>
-      {bot ? <GeckoIcon size={40} /> : <Text style={styles.face}>{face}</Text>}
+      {bot ? <GeckoIcon size={40} /> : <PeepFace wallet={wallet} size={58} />}
     </View>
   )
 }
@@ -88,7 +82,7 @@ export function FightHud({
   return (
     <View style={styles.hud}>
       <Animated.View style={[styles.side, youShake.style]}>
-        <Avatar face={faceFor(myWallet)} ring={theme.accent} />
+        <Avatar wallet={myWallet} ring={theme.accent} />
         <Text style={styles.name} numberOfLines={1}>
           YOU
         </Text>
@@ -101,7 +95,7 @@ export function FightHud({
         <Text style={styles.clockTime}>{timer}</Text>
       </View>
       <Animated.View style={[styles.side, themShake.style]}>
-        <Avatar face={d.opponent.bot ? null : faceFor(d.opponent.wallet)} bot={d.opponent.bot} ring={theme.hot} />
+        <Avatar wallet={d.opponent.bot ? '' : d.opponent.wallet} bot={d.opponent.bot} ring={theme.hot} />
         <Text style={styles.name} numberOfLines={1}>
           {opponentName(d).toUpperCase()}
         </Text>
@@ -192,10 +186,10 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.bg,
+    backgroundColor: '#f2f4f8',
+    overflow: 'hidden',
   },
-  face: { fontSize: 34 },
-  name: { color: theme.text, fontWeight: '900', fontSize: 14, fontStyle: 'italic', maxWidth: '100%' },
+  name: { color: theme.text, fontFamily: theme.comic, fontSize: 18, letterSpacing: 1, maxWidth: '100%' },
   bar: {
     alignSelf: 'stretch',
     height: 14,
@@ -218,7 +212,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   clockLabel: { color: theme.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
-  clockTime: { color: theme.text, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  clockTime: { color: theme.text, fontSize: 30, fontFamily: theme.comic, letterSpacing: 1 },
   burst: {
     position: 'absolute',
     top: 10,
@@ -230,6 +224,6 @@ const styles = StyleSheet.create({
     minWidth: 120,
     alignItems: 'center',
   },
-  burstText: { color: '#000', fontWeight: '900', fontSize: 20, fontStyle: 'italic' },
-  pop: { fontSize: 44, fontWeight: '900', fontStyle: 'italic', textAlign: 'center', letterSpacing: 1 },
+  burstText: { color: '#000', fontFamily: theme.comic, fontSize: 26, letterSpacing: 1 },
+  pop: { fontSize: 54, fontFamily: theme.comic, textAlign: 'center', letterSpacing: 2 },
 })

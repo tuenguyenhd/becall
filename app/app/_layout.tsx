@@ -1,9 +1,12 @@
+import { Bangers_400Regular, useFonts } from '@expo-google-fonts/bangers'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 
 export default function RootLayout() {
+  // The comic font for fight words; text falls back to the system font until it loads.
+  useFonts({ Bangers_400Regular })
   return (
     <AppProviders>
       <Stack>

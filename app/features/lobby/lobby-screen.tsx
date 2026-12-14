@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroKicker: { color: theme.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
-  heroTitle: { color: theme.text, fontSize: 36, fontWeight: '900', fontStyle: 'italic', letterSpacing: 1 },
+  heroTitle: { color: theme.text, fontSize: 44, fontFamily: theme.comic, letterSpacing: 2 },
   heroSub: { color: '#c9d1de', fontSize: 15 },
   heroButton: {
     marginTop: 10,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  heroButtonText: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },
+  heroButtonText: { color: '#fff', fontSize: 26, fontFamily: theme.comic, letterSpacing: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: {
     width: '48%',

@@ -348,7 +348,7 @@ function DuelPanel({
 
 const styles = StyleSheet.create({
   screen: { padding: 20, gap: 14 },
-  brand: { color: theme.accent, fontSize: 28, fontWeight: '900' },
+  brand: { color: theme.accent, fontSize: 38, fontFamily: theme.comic, letterSpacing: 2 },
   text: { color: theme.text, fontSize: 16 },
   label: { color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 6 },
   muted: { color: theme.muted, fontSize: 13 },
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  koKicker: { fontSize: 13, fontWeight: '900', letterSpacing: 4 },
+  koKicker: { fontSize: 18, fontFamily: theme.comic, letterSpacing: 4 },
   koSub: { color: theme.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   tug: { height: 34, borderRadius: 17, overflow: 'hidden', flexDirection: 'row', justifyContent: 'center' },
   tugHalf: { flex: 1 },

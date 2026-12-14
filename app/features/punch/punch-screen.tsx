@@ -14,7 +14,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { theme } from '@/constants/theme'
-import { Burst, faceFor, Pop, useShake } from '@/features/duel/fight'
+import { Mood, PeepFace } from '@/components/peep-face'
+import { Burst, Pop, useShake } from '@/features/duel/fight'
 import { PunchFight, punchChallenge, punchCurrent, punchProgress } from '@/features/punch/punch-api'
 import { useSession } from '@/features/session/session-provider'
 import { ellipsify } from '@/utils/ellipsify'
@@ -190,6 +191,27 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
   const youHp = Math.max(0, 100 - dmg * (counts.taken + f.them.landed))
   const themHp = Math.max(0, 100 - dmg * (counts.landed + f.them.taken))
   const oppName = (f.opponent.handle ?? ellipsify(f.opponent.wallet)).toUpperCase()
+  const fresh = fx && Date.now() - fx.key < 600
+  const myMood: Mood =
+    f.outcome === 'loss' || youHp === 0
+      ? 'ko'
+      : f.outcome === 'win'
+        ? 'win'
+        : fresh && fx.on === 'you' && fx.word !== 'BLOCKED'
+          ? 'hurt'
+          : 'idle'
+  const themMood: Mood =
+    f.outcome === 'win' || themHp === 0
+      ? 'ko'
+      : f.outcome === 'loss'
+        ? 'win'
+        : fresh && fx.on === 'them' && fx.word !== 'MISS'
+          ? 'hurt'
+          : phase === 'live' && beat
+            ? beat.k === 'w'
+              ? 'windup'
+              : 'open'
+            : 'idle'
   const left = Math.max(0, Math.ceil((f.roundMs - Math.max(0, elapsed)) / 1000))
 
   return (
@@ -198,11 +220,10 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
       <View style={styles.hud}>
         <Animated.View style={[styles.side, youShake.style]}>
           <View style={[styles.avatar, { borderColor: theme.accent }]}>
-            <Text style={styles.face}>{faceFor(myWallet)}</Text>
+            <PeepFace wallet={myWallet} size={52} mood={myMood} />
           </View>
           <Text style={styles.name}>YOU</Text>
           <HpBar hp={youHp} color={theme.accent} />
-          {fx?.on === 'you' ? <Burst key={fx.key} word={fx.word} color={fx.color} /> : null}
         </Animated.View>
         <View style={styles.clock}>
           <Text style={styles.clockLabel}>ROUND 1</Text>
@@ -210,7 +231,7 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
         </View>
         <View style={styles.side}>
           <View style={[styles.avatar, { borderColor: theme.hot }]}>
-            <Text style={styles.face}>{faceFor(f.opponent.wallet)}</Text>
+            <PeepFace wallet={f.opponent.wallet} size={52} mood={themMood} />
           </View>
           <Text style={styles.name} numberOfLines={1}>
             {oppName}
@@ -223,8 +244,13 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
       <View style={styles.arena}>
         <View style={styles.floor} />
         <Animated.View style={themShake.style}>
-          <Fighter face={faceFor(f.opponent.wallet)} state={phase === 'live' ? (beat?.k ?? 'idle') : 'idle'} />
+          <Fighter wallet={f.opponent.wallet} state={phase === 'live' ? (beat?.k ?? 'idle') : 'idle'} mood={themMood} />
         </Animated.View>
+        {fx?.on === 'you' ? (
+          <View style={styles.burstYou}>
+            <Burst key={fx.key} word={fx.word} color={fx.color} />
+          </View>
+        ) : null}
         {fx?.on === 'them' ? (
           <View style={styles.burstThem}>
             <Burst key={fx.key} word={fx.word} color={fx.color} />
@@ -346,7 +372,7 @@ function Result({
 }
 
 /** The opponent: their face on a boxer's body. Leans back on a wind-up, drops the guard on an opening. */
-function Fighter({ face, state }: { face: string; state: 'idle' | 'w' | 'o' }) {
+function Fighter({ wallet, state, mood }: { wallet: string; state: 'idle' | 'w' | 'o'; mood: Mood }) {
   const bob = useSharedValue(0)
   const lean = useSharedValue(0)
   useEffect(() => {
@@ -372,7 +398,7 @@ function Fighter({ face, state }: { face: string; state: 'idle' | 'w' | 'o' }) {
           state === 'o' && { borderColor: theme.accent },
         ]}
       >
-        <Text style={styles.headFace}>{face}</Text>
+        <PeepFace wallet={wallet} size={150} mood={mood} />
       </View>
       <View style={styles.torso}>
         <Text style={[styles.glovesOnBody, guard && { transform: [{ translateY: 48 }] }]}>
@@ -412,10 +438,10 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.bg,
+    backgroundColor: '#f2f4f8',
+    overflow: 'hidden',
   },
-  face: { fontSize: 30 },
-  name: { color: theme.text, fontWeight: '900', fontStyle: 'italic', fontSize: 13, maxWidth: '100%' },
+  name: { color: theme.text, fontFamily: theme.comic, fontSize: 17, letterSpacing: 1, maxWidth: '100%' },
   bar: {
     alignSelf: 'stretch',
     height: 18,
@@ -438,7 +464,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   clockLabel: { color: theme.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
-  clockTime: { color: theme.text, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  clockTime: { color: theme.text, fontSize: 32, fontFamily: theme.comic, letterSpacing: 1 },
   arena: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 18 },
   floor: {
     position: 'absolute',
@@ -454,7 +480,8 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: '#2a1a22',
+    backgroundColor: '#f2f4f8',
+    overflow: 'hidden',
     borderWidth: 5,
     borderColor: '#5a1730',
     alignItems: 'center',
@@ -463,7 +490,6 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 12,
   },
-  headFace: { fontSize: 100 },
   torso: {
     width: 120,
     height: 90,
@@ -475,7 +501,8 @@ const styles = StyleSheet.create({
   },
   glovesOnBody: { fontSize: 48, marginTop: -6 },
   shorts: { width: 104, height: 34, backgroundColor: '#f2f4f8', borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
-  burstThem: { position: 'absolute', top: '22%', alignItems: 'center' },
+  burstThem: { position: 'absolute', top: '14%', right: '6%', width: 150, height: 60, alignItems: 'center' },
+  burstYou: { position: 'absolute', bottom: '14%', left: '6%', width: 150, height: 60, alignItems: 'center' },
   prompt: {
     position: 'absolute',
     top: 10,
@@ -485,7 +512,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  promptText: { fontSize: 17, fontWeight: '900', fontStyle: 'italic' },
+  promptText: { fontSize: 22, fontFamily: theme.comic, letterSpacing: 1 },
   overlay: {
     position: 'absolute',
     top: 0,
@@ -510,8 +537,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  koTitle: { color: theme.text, fontSize: 28, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
-  hpScore: { color: theme.text, fontSize: 40, fontWeight: '900' },
+  koTitle: { color: theme.text, fontSize: 36, fontFamily: theme.comic, letterSpacing: 1, textAlign: 'center' },
+  hpScore: { color: theme.text, fontSize: 48, fontFamily: theme.comic },
   pill: {
     color: theme.text,
     backgroundColor: theme.card,
@@ -531,7 +558,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  ctaText: { color: '#fff', fontSize: 18, fontWeight: '900', fontStyle: 'italic' },
+  ctaText: { color: '#fff', fontSize: 24, fontFamily: theme.comic, letterSpacing: 1 },
   ghost: {
     borderRadius: 14,
     borderWidth: 1,
@@ -555,5 +582,5 @@ const styles = StyleSheet.create({
   punchGlove: { backgroundColor: theme.hot },
   pressed: { transform: [{ scale: 0.94 }] },
   gloveIcon: { fontSize: 40 },
-  gloveText: { color: '#000', fontSize: 22, fontWeight: '900', fontStyle: 'italic' },
+  gloveText: { color: '#000', fontSize: 30, fontFamily: theme.comic, letterSpacing: 1 },
 })

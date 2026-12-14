@@ -12,6 +12,7 @@ export const theme = {
   hot: '#ff3d7f', // opponent / degen pink
   gold: '#ffd23f', // fight HUD trim and hit words
   radius: 18,
+  comic: 'Bangers_400Regular', // Bangers by Vernon Adams, SIL OFL
 }
 export const sideColor = (side: 'UP' | 'DOWN') => (side === 'UP' ? theme.up : theme.down)
 export const sideLabel = (side: 'UP' | 'DOWN') => (side === 'UP' ? '▲ Up' : '▼ Down')

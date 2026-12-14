@@ -115,3 +115,9 @@ For development, `npm run android` builds a dev client and starts Metro. `npm te
 ---
 
 On-chain data provided by GeckoTerminal · Powered by [CoinGecko API](https://www.coingecko.com/en/api).
+
+## Credits
+
+- Player faces: [Open Peeps](https://www.openpeeps.com/) by Pablo Stanley (CC0), drawn on the phone with [DiceBear](https://www.dicebear.com/) (MIT).
+- Fight lettering: [Bangers](https://fonts.google.com/specimen/Bangers) by Vernon Adams (SIL Open Font License).
+- The punch-off mini-game was inspired by the boxing duel in Hang MU.

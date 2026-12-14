@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
-import { faceFor } from '@/features/duel/fight'
+import { PeepFace } from '@/components/peep-face'
 import { punchChallenge } from '@/features/punch/punch-api'
 import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
@@ -139,7 +139,9 @@ function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
         hitSlop={6}
         style={styles.faceBtn}
       >
-        <Text style={{ fontSize: 30 }}>{faceFor(c.player.wallet)}</Text>
+        <View style={styles.faceClip}>
+          <PeepFace wallet={c.player.wallet} size={50} />
+        </View>
         <Text style={styles.faceTag}>🥊</Text>
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>
@@ -182,10 +184,11 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 3,
     borderColor: theme.hot,
-    backgroundColor: theme.bg,
+    backgroundColor: '#f2f4f8',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  faceClip: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden' },
   faceTag: { position: 'absolute', right: -6, bottom: -6, fontSize: 18 },
   name: { color: theme.text, fontSize: 17, fontWeight: '800' },
   muted: { color: theme.muted, fontSize: 14, fontWeight: '400' },
