@@ -40,11 +40,11 @@ const facts = (over: Partial<ScanFacts> = {}): ScanFacts => ({
 })
 
 describe('candidates', () => {
-  const ok = { name: 'Cat', symbol: 'CAT', nsfw: false, liquidity: 40_000, trades5m: 80, used: false, nameBlocked: false }
+  const ok = { name: 'Cat', symbol: 'CAT', nsfw: false, liquidity: 20_000, trades5m: 40, used: false, nameBlocked: false }
   it('refuses thin, quiet, NSFW, unnamed, blocked or used launches with a reason', () => {
     expect(refuseLaunch(ok)).toBeNull()
-    expect(refuseLaunch({ ...ok, liquidity: 29_999 })).toMatch(/Liquidity/)
-    expect(refuseLaunch({ ...ok, trades5m: 49 })).toMatch(/trades/)
+    expect(refuseLaunch({ ...ok, liquidity: 11_999 })).toMatch(/Liquidity/)
+    expect(refuseLaunch({ ...ok, trades5m: 29 })).toMatch(/trades/)
     expect(refuseLaunch({ ...ok, nsfw: true })).toMatch(/NSFW/)
     expect(refuseLaunch({ ...ok, symbol: null })).toMatch(/name/)
     expect(refuseLaunch({ ...ok, nameBlocked: true })).toMatch(/not allowed/)
@@ -62,7 +62,7 @@ describe('timing', () => {
   it('opens events at :00, :20, :40 and takes P0 60 s after lock, P1 an hour later', () => {
     expect(nextEventAt(1200 * 7 + 1)).toBe(1200 * 8)
     expect(p0Target(1000)).toBe(1065) // first 15 s slot >= 1060
-    expect(p1Target(1065)).toBe(4665)
+    expect(p1Target(1065)).toBe(2865)
   })
 })
 
@@ -91,17 +91,24 @@ describe('energy and taps', () => {
     expect(acceptTaps({ MOON: 6, HOLD: 0, RUG: 2 }, 100, 0, 1000)).toEqual({ MOON: 6, HOLD: 0, RUG: 2 })
     expect(acceptTaps({ MOON: 5, HOLD: 0, RUG: 0 }, 0, 0, 1000)).toEqual({ MOON: 0, HOLD: 0, RUG: 0 })
     expect(acceptTaps({ MOON: -9, HOLD: 0, RUG: 0 }, 100, 0, 1000)).toEqual({ MOON: 0, HOLD: 0, RUG: 0 })
+    expect(acceptTaps({ MOON: Infinity, HOLD: NaN, RUG: 2 }, 100, 0, 1000)).toEqual({ MOON: 0, HOLD: 0, RUG: 2 })
   })
 })
 
 describe('rewards', () => {
-  it('pays winning taps, Called it, Beat Gecko, within the event and daily caps', () => {
-    const t = { MOON: 10, HOLD: 0, RUG: 40 }
-    expect(launchReward(t, 'RUG', 'RUG', 0)).toEqual({ exp: 105, calledIt: true, beatGecko: false })
-    expect(launchReward(t, 'RUG', 'MOON', 0)).toEqual({ exp: 120, calledIt: true, beatGecko: true })
-    expect(launchReward(t, 'HOLD', 'RUG', 0).exp).toBe(0)
-    expect(launchReward({ MOON: 0, HOLD: 0, RUG: 500 }, 'RUG', 'HOLD', 0).exp).toBe(300)
-    expect(launchReward(t, 'RUG', 'MOON', 550).exp).toBe(50)
+  it('scores the tap split as a forecast: conviction pays, hedging does not', () => {
+    expect(launchReward({ MOON: 0, HOLD: 0, RUG: 60 }, 'RUG', 'RUG', 0)).toMatchObject({ exp: 60, calledIt: true, beatGecko: false })
+    expect(launchReward({ MOON: 0, HOLD: 0, RUG: 60 }, 'RUG', 'MOON', 0)).toMatchObject({ exp: 75, beatGecko: true })
+    expect(launchReward({ MOON: 20, HOLD: 20, RUG: 20 }, 'RUG', null, 0).exp).toBe(20) // even split: a third of the max
+    expect(launchReward({ MOON: 60, HOLD: 0, RUG: 0 }, 'RUG', null, 0).exp).toBe(0)
+    // Tapping what you believe beats spreading the same taps.
+    const honest = launchReward({ MOON: 0, HOLD: 10, RUG: 50 }, 'RUG', null, 0).exp
+    const hedged = launchReward({ MOON: 20, HOLD: 20, RUG: 20 }, 'RUG', null, 0).exp
+    expect(honest).toBeGreaterThan(hedged)
+  })
+  it('needs 20 taps, and stays within the event and daily caps', () => {
+    expect(launchReward({ MOON: 0, HOLD: 0, RUG: 19 }, 'RUG', 'MOON', 0).exp).toBe(0)
+    expect(launchReward({ MOON: 0, HOLD: 0, RUG: 60 }, 'RUG', 'MOON', 150).exp).toBe(30)
   })
 })
 
@@ -124,6 +131,9 @@ describe('Gecko Scan', () => {
     expect(cleanTake('Ape in now')).toBeNull()
     expect(cleanTake('Check pump.fun')).toBeNull()
     expect(cleanTake('Down 50% soon')).toBeNull()
+    expect(cleanTake('Aped and loaded, send it')).toBeNull()
+    expect(cleanTake('Easy １００ｘ')).toBeNull()
+    expect(cleanTake('Bags heavy')).toBeNull()
     expect(cleanTake('Pure casino energy')).toBe('Pure casino energy')
   })
   it('rules scan: mint authority means EXTREME and a Rug lean; heavy selling flags sell pressure', () => {

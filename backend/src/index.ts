@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import * as launch from './launch'
 import { missions } from './missions'
 import * as trade from './trade'
 import * as predict from './predict'
@@ -233,6 +234,17 @@ app.get('/admin/cg', async (c) => {
 })
 
 // Test only: open a Big move now for a token, using its real current 1-hour change.
+// Test only: list recent launch candidates, or open a Launch Rush event now on one of them.
+app.get('/admin/launch/candidates', async (c) => {
+  if (!c.env.ADMIN_TOKEN || c.req.header('authorization') !== `Bearer ${c.env.ADMIN_TOKEN}`) return c.json({ error: 'unauthorized' }, 401)
+  const r = await c.env.DB.prepare('SELECT token_address, symbol, launchpad, graduated_at, liquidity_usd, trades_5m, qualified, refuse_reason, used FROM launch_candidates ORDER BY detected_at DESC LIMIT 40').all()
+  return c.json(r.results)
+})
+app.post('/admin/launch/open', async (c) => {
+  if (!c.env.ADMIN_TOKEN || c.req.header('authorization') !== `Bearer ${c.env.ADMIN_TOKEN}`) return c.json({ error: 'unauthorized' }, 401)
+  const token = c.req.query('token') ?? ''
+  return launchRoute(c, () => launch.openNow(c.env, token).then((id) => ({ id })))
+})
 app.post('/admin/move', async (c) => {
   const token = c.env.ADMIN_TOKEN
   if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
@@ -326,6 +338,21 @@ app.get('/v1/predict/lobby', (c) => v2Route(c, async () => ({ ...(await predict.
 app.post('/v1/predict/enter', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { roundId?: unknown; pick?: unknown }
   return v2Route(c, () => predict.enter(c.env, c.get('wallet'), b))
+})
+const launchRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof launch.LaunchError) return c.json({ error: 'launch', message: e.message }, e.status)
+    throw e
+  }
+}
+app.get('/v1/launch/current', (c) => launchRoute(c, () => launch.current(c.env, c.get('wallet'))))
+app.get('/v1/launch/radar', (c) => launchRoute(c, () => launch.radar(c.env, c.get('wallet'))))
+app.get('/v1/launch/:id', (c) => launchRoute(c, () => launch.detail(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/launch/:id/taps', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  return launchRoute(c, () => launch.tap(c.env, c.get('wallet'), c.req.param('id'), b))
 })
 app.get('/v1/missions', async (c) => c.json(await missions(c.env, c.get('wallet'))))
 app.get('/v1/predict/history', (c) => v2Route(c, () => predict.history(c.env, c.get('wallet'))))

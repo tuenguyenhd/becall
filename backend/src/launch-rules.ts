@@ -10,8 +10,8 @@ export const EVENT_EVERY = 1200
 export const OPEN_LENGTH = 180
 /** The start price is the first valid snapshot this long after votes lock (the measured fill gap). */
 export const P0_GAP = FILL_GAP
-/** The result is taken 1 hour after the start price. */
-export const LIVE_LENGTH = 3600
+/** The result is taken 30 minutes after the start price (short enough to see within one session). */
+export const LIVE_LENGTH = 1800
 
 export const nextEventAt = (now: number) => Math.ceil(now / EVENT_EVERY) * EVENT_EVERY
 export const currentEventAt = (now: number) => Math.floor(now / EVENT_EVERY) * EVENT_EVERY
@@ -24,8 +24,9 @@ export const p1Target = (p0Slot: number) => slotAtOrAfter(p0Slot + LIVE_LENGTH)
 export const OBSERVE = 300
 /** A launch can open an event until this long after graduation (covers the 20-minute slot spacing). */
 export const CANDIDATE_TTL = 1500
-export const MIN_LIQUIDITY = 30_000
-export const MIN_TRADES_5M = 50
+/** Measured 14 Dec: freshly graduated PumpSwap pools start at about $10K-$27K liquidity. */
+export const MIN_LIQUIDITY = 12_000
+export const MIN_TRADES_5M = 30
 
 export interface CandidateFacts {
   name: string | null
@@ -121,8 +122,13 @@ export const noTaps = (): Taps => ({ MOON: 0, HOLD: 0, RUG: 0 })
  * TAP_CREDIT_MS of credit, so nobody can save up), never more than the energy left. Cuts are shared in
  * proportion to what was asked, the remainder going to the sides asked most.
  */
-export function acceptTaps(asked: Taps, energy: number, lastBatchMs: number | null, nowMs: number): Taps {
-  const want = SIDES.reduce((n, s) => n + Math.max(0, Math.floor(asked[s] || 0)), 0)
+export function acceptTaps(raw: Taps, energy: number, lastBatchMs: number | null, nowMs: number): Taps {
+  const asked = noTaps()
+  for (const s of SIDES) {
+    const v = Number(raw[s])
+    asked[s] = Number.isFinite(v) ? Math.max(0, Math.min(1000, Math.floor(v))) : 0
+  }
+  const want = SIDES.reduce((n, s) => n + asked[s], 0)
   const credit = lastBatchMs === null ? TAP_CREDIT_MS : Math.min(TAP_CREDIT_MS, Math.max(0, nowMs - lastBatchMs))
   const allow = Math.max(0, Math.min(want, Math.floor(energy), Math.floor((TAP_RATE * credit) / 1000)))
   const out = noTaps()
@@ -142,13 +148,18 @@ export function acceptTaps(asked: Taps, energy: number, lastBatchMs: number | nu
   return out
 }
 
-// ---------- rewards (spec 5.3 and 12.4) ----------
+// ---------- rewards (spec 5.3 and 12.4, revised 14 Dec after review) ----------
 
-export const EXP_PER_TAP = 2
-export const EVENT_CAP = 300
-export const CALLED_IT = 25
+/**
+ * The tap split is a forecast, scored with the quadratic (Brier) rule: S = 2*q_win - sum(q^2), where q is
+ * the share of taps on each side. All-in and right scores 1, an even split 1/3, all-in and wrong -1.
+ * Spreading taps never beats tapping what you believe, so hedging and click-farming stop paying.
+ */
+export const SCORE_EXP = 60
+export const MIN_TAPS = 20
 export const BEAT_GECKO = 15
-export const DAILY_CAP = 600
+export const EVENT_CAP = 75
+export const DAILY_CAP = 180
 
 /** The side a player tapped most, or null on a tie or no taps. */
 export function topSide(t: Taps): Side | null {
@@ -157,13 +168,22 @@ export function topSide(t: Taps): Side | null {
   return sorted[0]
 }
 
+export function forecastScore(t: Taps, outcome: Side) {
+  const total = t.MOON + t.HOLD + t.RUG
+  if (!total) return 0
+  const q = (s: Side) => t[s] / total
+  return 2 * q(outcome) - SIDES.reduce((n, s) => n + q(s) ** 2, 0)
+}
+
 export function launchReward(t: Taps, outcome: Side, lean: Side | null, earnedToday: number) {
+  const total = t.MOON + t.HOLD + t.RUG
   const top = topSide(t)
-  const calledIt = top === outcome
+  const calledIt = total >= MIN_TAPS && top === outcome
   const beatGecko = calledIt && lean !== null && top !== lean
-  const raw = t[outcome] * EXP_PER_TAP + (calledIt ? CALLED_IT : 0) + (beatGecko ? BEAT_GECKO : 0)
+  const score = total >= MIN_TAPS ? forecastScore(t, outcome) : 0
+  const raw = Math.max(0, Math.round(SCORE_EXP * score)) + (beatGecko ? BEAT_GECKO : 0)
   const exp = Math.max(0, Math.min(raw, EVENT_CAP, DAILY_CAP - earnedToday))
-  return { exp, calledIt, beatGecko }
+  return { exp, calledIt, beatGecko, score }
 }
 
 // ---------- Gecko Scan (spec 12) ----------
@@ -256,11 +276,12 @@ export function riskFloor(f: ScanFacts): Risk {
   return 'HIGH'
 }
 
-const BANNED = /\b(buy|buying|sell|selling|ape|aping|invest|investing|guaranteed?|financial|advice|100x|1000x)\b/i
-/** The model's one-liner: short, no numbers (figures live in the flags), no links, no trading advice. */
+const BANNED =
+  /\b(buys?|buying|bought|sells?|selling|sold|ape[sd]?|aping|invest\w*|guarantee\w*|financial|advice|load(ing)? up|send it|entry|dip|long|short|lfg|bags?|pump\w*|moon soon|shill\w*|scam\w*|rug\w* ?pull\w*|\d+x)\b/i
+/** The model's one-liner: short, no numbers (figures live in the flags), no links, no trading talk. */
 export function cleanTake(t: unknown): string | null {
   if (typeof t !== 'string') return null
-  const s = t.replace(/\s+/g, ' ').trim()
+  const s = t.normalize('NFKC').replace(/\s+/g, ' ').trim()
   if (!s || s.length > 90) return null
   if (/\d/.test(s) || /https?:|www\.|\.[a-z]{2,4}\b/i.test(s) || /[1-9A-HJ-NP-Za-km-z]{32,}/.test(s)) return null
   if (BANNED.test(s)) return null

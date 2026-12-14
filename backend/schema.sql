@@ -211,3 +211,40 @@ CREATE TABLE IF NOT EXISTS prediction_entries (
   PRIMARY KEY (round_id, wallet)
 );
 CREATE INDEX IF NOT EXISTS prediction_entries_wallet ON prediction_entries (wallet, submitted_at);
+
+-- ---------- Launch Rush (LAUNCH_RUSH_SPEC.md) ----------
+CREATE TABLE IF NOT EXISTS launch_seen (pool_address TEXT PRIMARY KEY, seen_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS launch_candidates (
+  token_address TEXT PRIMARY KEY,
+  symbol TEXT, name TEXT, image_url TEXT,
+  pool_address TEXT NOT NULL, launchpad_pool TEXT NOT NULL, launchpad TEXT,
+  detected_at INTEGER NOT NULL, graduated_at INTEGER NOT NULL, curve_minutes REAL,
+  checked_at INTEGER, liquidity_usd REAL, trades_5m INTEGER, top10_pct REAL,
+  qualified INTEGER, refuse_reason TEXT,          -- qualified: null = keep checking, 0 = refused, 1 = qualified
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS launch_candidates_q ON launch_candidates (qualified, used, graduated_at);
+CREATE TABLE IF NOT EXISTS launch_events (
+  id TEXT PRIMARY KEY,                             -- lr-<t_open>
+  token_address TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT, image_url TEXT,
+  pool_address TEXT NOT NULL, launchpad TEXT, graduated_at INTEGER,
+  t_open INTEGER NOT NULL, t_lock INTEGER NOT NULL,
+  p0_slot INTEGER, p0 REAL, p1_slot INTEGER, p1 REAL,
+  liquidity_open REAL, trades5m_open INTEGER, top10_open REAL, liquidity_end REAL,
+  outcome TEXT,                                    -- MOON, HOLD, RUG (shown as Dump)
+  status TEXT NOT NULL,                            -- open, locked, live, settling, settled, void
+  players INTEGER NOT NULL DEFAULT 0,
+  taps_moon INTEGER NOT NULL DEFAULT 0, taps_hold INTEGER NOT NULL DEFAULT 0, taps_rug INTEGER NOT NULL DEFAULT 0,
+  scan TEXT, lean TEXT,                            -- Gecko Scan JSON; lean hidden until lock
+  tx_signature TEXT, settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS launch_events_status ON launch_events (status, t_open);
+CREATE TABLE IF NOT EXISTS launch_players (
+  event_id TEXT NOT NULL, wallet TEXT NOT NULL,
+  taps_moon INTEGER NOT NULL DEFAULT 0, taps_hold INTEGER NOT NULL DEFAULT 0, taps_rug INTEGER NOT NULL DEFAULT 0,
+  last_seq INTEGER NOT NULL DEFAULT 0, last_batch_at INTEGER, ver INTEGER NOT NULL DEFAULT 0, last_nonce TEXT,
+  boosts INTEGER NOT NULL DEFAULT 0, exp_spent INTEGER NOT NULL DEFAULT 0,
+  exp_won INTEGER, called_it INTEGER, beat_gecko INTEGER,
+  PRIMARY KEY (event_id, wallet)
+);
+CREATE TABLE IF NOT EXISTS user_energy (wallet TEXT PRIMARY KEY, stored INTEGER NOT NULL, updated_at INTEGER NOT NULL);
