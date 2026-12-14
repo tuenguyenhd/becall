@@ -54,6 +54,8 @@ export class LaunchError extends Error {
 const NEW_POOL_MAX_AGE = 900
 const PREFILTER_LIQUIDITY = 10_000
 const PROBES_PER_RUN = 6
+/** Bonding-curve launchpads seen in new_pools: their own pools are never a graduation. */
+const LAUNCHPAD_DEXES = new Set(['pump-fun', 'meteora-dbc', 'raydium-launchlab', 'bags-fm', 'moonshot', 'boop', 'believe', 'letsbonk'])
 const SCAN_TIMEOUT_MS = 6000
 
 interface EventRow {
@@ -161,6 +163,7 @@ export async function detectGraduations(env: Env, now = nowSec()) {
     const r = (await cg.getRaw(env, `/networks/solana/new_pools?page=${page}`)) as { data: NewPool[] }
     for (const p of r.data ?? []) {
       if (probes >= PROBES_PER_RUN) return { probes, found }
+      if (LAUNCHPAD_DEXES.has(p.relationships.dex.data.id)) continue
       const created = ts(p.attributes.pool_created_at)
       const reserve = cg.num(p.attributes.reserve_in_usd) ?? 0
       if (created === null || now - created > NEW_POOL_MAX_AGE || reserve < PREFILTER_LIQUIDITY) continue
@@ -171,8 +174,13 @@ export async function detectGraduations(env: Env, now = nowSec()) {
       const known = await env.DB.prepare('SELECT 1 FROM launch_candidates WHERE token_address = ?').bind(token).first()
       if (known) continue
       probes++
-      const pools = (await cg.getRaw(env, `/networks/solana/tokens/${token}/pools`)) as { data: { attributes: { address: string } }[] }
-      for (const o of (pools.data ?? []).filter((x) => x.attributes.address !== pool).slice(0, 2)) {
+      const pools = (await cg.getRaw(env, `/networks/solana/tokens/${token}/pools`)) as {
+        data: { attributes: { address: string }; relationships: { dex: { data: { id: string } } } }[]
+      }
+      const others = (pools.data ?? [])
+        .filter((x) => x.attributes.address !== pool)
+        .sort((x, y) => Number(LAUNCHPAD_DEXES.has(y.relationships.dex.data.id)) - Number(LAUNCHPAD_DEXES.has(x.relationships.dex.data.id)))
+      for (const o of others.slice(0, 2)) {
         const d = (await cg.getRaw(env, `/networks/solana/pools/${o.attributes.address}`)) as PoolWithLaunchpad
         const lp = d.data.attributes.launchpad_details
         if (!lp?.completed || lp.migrated_destination_pool_address !== pool) continue
