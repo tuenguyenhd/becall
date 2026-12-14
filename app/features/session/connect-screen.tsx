@@ -12,7 +12,7 @@ export function ConnectScreen() {
   return (
     <View style={styles.screen}>
       <Text style={styles.brand}>BeCall</Text>
-      <Text style={styles.tagline}>One market call a day. Find out if you are actually good at it.</Text>
+      <Text style={styles.tagline}>Out-trade a stranger in 5 minutes. Call SOL up or down every 5. CoinGecko referees.</Text>
       <Pressable
         accessibilityRole="button"
         disabled={busy}

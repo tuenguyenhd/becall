@@ -62,17 +62,28 @@ export type AiResult =
   | { status: 'ok'; action: 'BUY' | 'SELL' | 'HOLD'; asset: string | null; fraction: number; reason: string }
   | { status: 'timeout' | 'invalid' | 'fallback' }
 
-/** Pure: validate the model's tool input. Anything off is treated as invalid (logged, HOLD). */
-export function parseDecision(input: unknown, assets: string[]): AiResult {
+/**
+ * Pure: read the model's tool input. Small slips are repaired (a symbol for an address, a fraction
+ * between the allowed sizes, an invented reason); only an input with no usable action is invalid.
+ * Every order still goes through submitOrder, so nothing here can bypass the fair-play rules.
+ */
+export function parseDecision(input: unknown, assets: string[], symbols: string[] = []): AiResult {
   const i = (input ?? {}) as Record<string, unknown>
-  const reason = typeof i.reason === 'string' && (REASONS as readonly string[]).includes(i.reason) ? i.reason : null
-  if (!reason) return { status: 'invalid' }
-  if (i.action === 'HOLD') return { status: 'ok', action: 'HOLD', asset: null, fraction: 0, reason }
-  if (i.action !== 'BUY' && i.action !== 'SELL') return { status: 'invalid' }
-  if (typeof i.asset !== 'string' || !assets.includes(i.asset)) return { status: 'invalid' }
-  const fraction = Number(i.fraction)
-  if (!(FRACTIONS as readonly number[]).includes(fraction)) return { status: 'invalid' }
-  return { status: 'ok', action: i.action, asset: i.asset, fraction, reason }
+  const action = typeof i.action === 'string' ? i.action.toUpperCase() : null
+  const known = typeof i.reason === 'string' && (REASONS as readonly string[]).includes(i.reason)
+  if (action === 'HOLD') return { status: 'ok', action: 'HOLD', asset: null, fraction: 0, reason: known ? (i.reason as string) : 'no_edge_hold' }
+  if (action !== 'BUY' && action !== 'SELL') return { status: 'invalid' }
+  let asset = typeof i.asset === 'string' ? i.asset.trim() : ''
+  if (!assets.includes(asset)) {
+    const k = symbols.findIndex((s) => s.toUpperCase() === asset.replace(/^\$/, '').toUpperCase())
+    if (k < 0) return { status: 'invalid' }
+    asset = assets[k]
+  }
+  const f = Number(i.fraction)
+  if (!Number.isFinite(f) || f <= 0) return { status: 'invalid' }
+  const fraction = (FRACTIONS as readonly number[]).reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a))
+  const reason = known ? (i.reason as string) : action === 'BUY' ? 'rebalance' : 'ahead_protect_lead'
+  return { status: 'ok', action, asset, fraction, reason }
 }
 
 async function log(env: Env, d: TradeRow, at: number, r: AiResult) {
@@ -145,7 +156,11 @@ export async function aiTraderTick(env: Env, d: TradeRow, me: SideView, theirRoi
       messages: [{ role: 'user', content: JSON.stringify(state) }],
     })
     const use = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
-    r = use ? parseDecision(use.input, assets.map((a) => a.address)) : { status: 'invalid' }
+    // No tool call means the model chose to wait: a HOLD, not a failure.
+    r = use
+      ? parseDecision(use.input, assets.map((a) => a.address), assets.map((a) => a.symbol))
+      : { status: 'ok', action: 'HOLD', asset: null, fraction: 0, reason: 'no_edge_hold' }
+    if (r.status === 'invalid') console.warn('ai trader invalid input', d.id, JSON.stringify(use?.input).slice(0, 300))
   } catch (e) {
     console.warn('ai trader call failed', d.id, e)
     r = { status: 'timeout' }

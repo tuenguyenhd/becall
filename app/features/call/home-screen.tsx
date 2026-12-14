@@ -130,6 +130,8 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
         </Pressable>
       </View>
 
+      <QuickRounds />
+
       {moves.map(({ move, mine }) => (
         <BigMoveCard
           key={move.id}
@@ -226,7 +228,6 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
 
       {active ? <ActiveCall key={active.id} initial={active} symbol={prompt.symbol} token={token!} /> : null}
 
-      <QuickRounds />
     </ScrollView>
   )
 }

@@ -25,12 +25,15 @@ describe('trading duel EXP', () => {
 
 describe('AI Trader decisions', () => {
   const assets = ['A', 'B']
-  it('accepts only the tool schema', () => {
+  it('reads the tool input and repairs small slips', () => {
     expect(parseDecision({ action: 'BUY', asset: 'A', fraction: 0.5, reason: 'momentum_up' }, assets)).toMatchObject({ status: 'ok', action: 'BUY' })
     expect(parseDecision({ action: 'HOLD', reason: 'no_edge_hold' }, assets)).toMatchObject({ status: 'ok', action: 'HOLD' })
+    expect(parseDecision({ action: 'hold' }, assets)).toMatchObject({ status: 'ok', action: 'HOLD' })
+    expect(parseDecision({ action: 'BUY', asset: '$sol', fraction: 0.3, reason: 'momentum_up' }, assets, ['BONK', 'SOL'])).toMatchObject({ asset: 'B', fraction: 0.25 })
+    expect(parseDecision({ action: 'SELL', asset: 'A', fraction: '1', reason: 'yolo' }, assets)).toMatchObject({ status: 'ok', fraction: 1, reason: 'ahead_protect_lead' })
     expect(parseDecision({ action: 'BUY', asset: 'C', fraction: 0.5, reason: 'momentum_up' }, assets).status).toBe('invalid')
-    expect(parseDecision({ action: 'BUY', asset: 'A', fraction: 0.3, reason: 'momentum_up' }, assets).status).toBe('invalid')
-    expect(parseDecision({ action: 'SELL', asset: 'A', fraction: 1, reason: 'yolo' }, assets).status).toBe('invalid')
+    expect(parseDecision({ action: 'BUY', asset: 'A', fraction: 0, reason: 'momentum_up' }, assets).status).toBe('invalid')
+    expect(parseDecision({ action: 'SHORT', asset: 'A', fraction: 1 }, assets).status).toBe('invalid')
     expect(parseDecision(null, assets).status).toBe('invalid')
   })
 })

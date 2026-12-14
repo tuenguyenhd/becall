@@ -369,7 +369,7 @@ async function botTick(env: Env, d: TradeRow, now: number) {
   await submitOrder(env, d, actor, act, now, act.reason).catch(() => undefined)
 }
 
-/** The AI Trader's turn every 30 s. Two failures in a row hand the match to Gecko Bot. */
+/** The AI Trader's turn every 30 s. Two failed calls in a row (timeout, error, no budget) hand the match to Gecko Bot. */
 async function aiTick(env: Env, d: TradeRow, now: number) {
   if (now < d.t0 || now >= d.t_end - TRADING_CUTOFF) return
   if (d.ai_last_at !== null && now - d.ai_last_at < 30) return
@@ -387,8 +387,9 @@ async function aiTick(env: Env, d: TradeRow, now: number) {
       await env.DB.prepare("UPDATE trade_ai_decisions SET status = 'invalid' WHERE duel_id = ? AND at = ?").bind(d.id, now).run()
     }
   }
-  if (res.status === 'ok') {
-    await env.DB.prepare('UPDATE trade_duels SET ai_fails = 0 WHERE id = ?').bind(d.id).run()
+  if (res.status === 'ok' || res.status === 'invalid') {
+    // A malformed answer is logged and treated as a HOLD; it does not count towards the hand-over.
+    if (d.ai_fails) await env.DB.prepare('UPDATE trade_duels SET ai_fails = 0 WHERE id = ?').bind(d.id).run()
   } else {
     const fails = d.ai_fails + 1
     const handOver = fails >= 2 || res.status === 'fallback'

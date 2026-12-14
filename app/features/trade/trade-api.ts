@@ -159,7 +159,7 @@ export const challengeTrade = (token: string, connectionId: string, coin?: strin
 export const usd = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined
     ? '–'
-    : `$${v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+    : `${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 export const pct = (v: number | null | undefined, digits = 2) =>
   v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`
 export const styleName = (s: Opponent['style']) =>

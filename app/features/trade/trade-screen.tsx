@@ -325,7 +325,7 @@ function Live({ d, now, onSet }: { d: TradeDuel; now: number; onSet: (s: TradeSt
       const f = d.me.fills[d.me.fills.length - 1]
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       setNote({
-        text: `Filled: ${f.side === 'BUY' ? 'bought' : 'sold'} $${f.symbol} for ${usd(f.usd)} at the CoinGecko price of ${new Date(f.slot * 1000).toLocaleTimeString()}`,
+        text: `Filled: ${f.side === 'BUY' ? 'bought' : 'sold'} $${f.symbol} for ${usd(f.usd)} at the CoinGecko price at ${new Date(f.slot * 1000).toLocaleTimeString()}`,
         bad: false,
       })
     }
@@ -372,13 +372,30 @@ function Live({ d, now, onSet }: { d: TradeDuel; now: number; onSet: (s: TradeSt
   return (
     <>
       <View style={[styles.card, styles.arena]}>
-        <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <Text style={[styles.roi, { color: d.me.roi >= 0 ? theme.up : theme.down }]}>YOU {pct(d.me.roi)}</Text>
+        <View style={styles.row}>
+          <View style={styles.side}>
+            <Text style={styles.sideName}>YOU</Text>
+            <Text
+              style={[styles.roi, { color: d.me.roi >= 0 ? theme.up : theme.down }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {pct(d.me.roi)}
+            </Text>
+          </View>
           <Text style={styles.timer}>{clock(left)}</Text>
-          <Text style={[styles.roi, { color: theme.hot }]} numberOfLines={1}>
-            {pct(d.them.roi)}{' '}
-            {d.opponent.kind === 'player' ? 'THEM' : d.opponent.fellBack || d.opponent.kind === 'bot' ? 'BOT' : 'AI'}
-          </Text>
+          <View style={[styles.side, { alignItems: 'flex-end' }]}>
+            <Text style={styles.sideName} numberOfLines={1}>
+              {d.opponent.kind === 'player'
+                ? 'THEM'
+                : d.opponent.fellBack || d.opponent.kind === 'bot'
+                  ? 'GECKO BOT'
+                  : 'AI TRADER'}
+            </Text>
+            <Text style={[styles.roi, { color: theme.hot }]} numberOfLines={1} adjustsFontSizeToFit>
+              {pct(d.them.roi)}
+            </Text>
+          </View>
         </View>
         <Tug me={d.me.roi} them={d.them.roi} />
         <Text
@@ -412,7 +429,7 @@ function Live({ d, now, onSet }: { d: TradeDuel; now: number; onSet: (s: TradeSt
           </View>
           <PriceChart
             points={asset.spark.filter((p) => p[0] >= d.t0 - 60)}
-            height={110}
+            height={72}
             marker={asset.startPrice ?? undefined}
           />
           <Text style={styles.muted}>
@@ -482,7 +499,9 @@ function Live({ d, now, onSet }: { d: TradeDuel; now: number; onSet: (s: TradeSt
           <Text style={styles.text}>{usd(d.me.value)}</Text>
         </View>
         <Text style={styles.muted}>
-          Cash {usd(d.me.cash)} · realized {d.me.realized >= 0 ? '+' : ''}
+          Cash {usd(d.me.available)}
+          {d.me.cash > d.me.available ? ` (+${usd(d.me.cash - d.me.available)} in orders)` : ''} · realized{' '}
+          {d.me.realized >= 0 ? '+' : ''}
           {usd(d.me.realized, 2)} · {d.me.ordersLeft} orders left
         </Text>
         {d.me.holdings.map((h) => (
@@ -492,7 +511,7 @@ function Live({ d, now, onSet }: { d: TradeDuel; now: number; onSet: (s: TradeSt
           </Text>
         ))}
       </View>
-      <Text style={[styles.muted, { textAlign: 'center' }]}>Opponent trades stay hidden until the bell.</Text>
+      <Text style={[styles.muted, { textAlign: 'center' }]}>Opponent trades stay hidden until time&apos;s up.</Text>
     </>
   )
 }
@@ -753,7 +772,9 @@ const styles = StyleSheet.create({
   vsSide: { flex: 1, alignItems: 'center', gap: 4 },
   vsName: { color: theme.text, fontSize: 24, fontFamily: theme.comic, letterSpacing: 1 },
   vsText: { color: theme.hot, fontSize: 32, fontFamily: theme.comic },
-  roi: { fontSize: 22, fontFamily: theme.comic, letterSpacing: 1, minWidth: 100 },
+  roi: { fontSize: 28, fontFamily: theme.comic, letterSpacing: 1 },
+  side: { flex: 1, gap: 0 },
+  sideName: { color: theme.muted, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   roiBig: { fontSize: 34, fontFamily: theme.comic },
   leadText: { textAlign: 'center', fontSize: 18, fontFamily: theme.comic, letterSpacing: 1 },
   tug: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', borderWidth: 2, borderColor: '#000' },
