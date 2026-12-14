@@ -445,7 +445,7 @@ export async function answerInvite(env: Env, wallet: string, inviteId: string, a
     .bind(accept ? 'accepted' : 'declined', inv.id)
     .run()
   if (!claimed.meta.changes || !accept) return { ok: true }
-  if (inv.kind === 'punch') return { ok: true, punch: await startPunch(env, inv.from_wallet, wallet) }
+  if (inv.kind === 'punch') throw new SocialError(409, 'Punch-off is retired. Try a party game.')
   if (inv.kind === 'trade' || inv.kind === 'duel') {
     try {
       return { ok: true, trade: await startFromInvite(env, inv.from_wallet, wallet, inv.token_pref) }

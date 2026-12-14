@@ -55,7 +55,11 @@ export function GameScreen({ kind, challengeId, playId }: { kind?: GameKind; cha
     started.current = true
     void (async () => {
       try {
-        const p = challengeId ? await acceptChallenge(token, challengeId) : playId ? await getGame(token, playId) : await startGame(token, kind!)
+        const p = challengeId
+          ? await acceptChallenge(token, challengeId)
+          : playId
+            ? await getGame(token, playId)
+            : await startGame(token, kind!)
         setPlay(p)
         if (p.status === 'playing') await ask(p.id)
       } catch (e) {
@@ -70,7 +74,9 @@ export function GameScreen({ kind, challengeId, playId }: { kind?: GameKind; cha
     try {
       const a = await answerQuestion(token!, play.id, i)
       setAnswered(a)
-      void Haptics.notificationAsync(a.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error)
+      void Haptics.notificationAsync(
+        a.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+      )
       if (a.done) {
         const p = await getGame(token!, play.id)
         setPlay(p)
@@ -150,69 +156,82 @@ function QuestionView({
   }, [out, busy, onPick])
   const two = q.options.length === 2
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-      <Text style={styles.step}>
-        QUESTION {asked.step + 1} OF {asked.of}
-      </Text>
-      <View style={styles.timer}>
-        <View style={[styles.timerFill, { width: `${(answered ? 0 : left / ANSWER_MS) * 100}%`, backgroundColor: left < 4000 ? theme.hot : theme.accent }]} />
-      </View>
-      <Text style={styles.prompt}>{q.prompt}</Text>
-      {q.image ? <Image source={{ uri: q.image }} style={styles.logo} contentFit="contain" /> : null}
-      {q.chart ? (
-        <View style={styles.card}>
-          <PriceChart points={q.chart.map((v, i) => [i, v] as [number, number])} height={150} />
-          <Text style={styles.muted}>7 days · no labels · CoinGecko</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}>
+        <Text style={styles.step}>
+          QUESTION {asked.step + 1} OF {asked.of}
+        </Text>
+        <View style={styles.timer}>
+          <View
+            style={[
+              styles.timerFill,
+              {
+                width: `${(answered ? 0 : left / ANSWER_MS) * 100}%`,
+                backgroundColor: left < 4000 ? theme.hot : theme.accent,
+              },
+            ]}
+          />
         </View>
-      ) : null}
-      {q.stats ? (
-        <View style={styles.card}>
-          {q.stats.map((s) => (
-            <View key={s.label} style={styles.statRow}>
-              <Text style={styles.statLabel}>{s.label}</Text>
-              <Text style={styles.statValue}>{s.value}</Text>
-            </View>
-          ))}
+        <Text style={styles.prompt}>{q.prompt}</Text>
+        {q.image ? <Image source={{ uri: q.image }} style={styles.logo} contentFit="contain" /> : null}
+        {q.chart ? (
+          <View style={styles.card}>
+            <PriceChart points={q.chart.map((v, i) => [i, v] as [number, number])} height={150} />
+            <Text style={styles.muted}>7 days · no labels · CoinGecko</Text>
+          </View>
+        ) : null}
+        {q.stats ? (
+          <View style={styles.card}>
+            {q.stats.map((s) => (
+              <View key={s.label} style={styles.statRow}>
+                <Text style={styles.statLabel}>{s.label}</Text>
+                <Text style={styles.statValue}>{s.value}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <View style={two ? styles.optsTwo : styles.optsFour}>
+          {q.options.map((o, i) => {
+            const isRight = answered && i === answered.answer
+            const isWrongPick = answered && i === answered.pick && !answered.correct
+            return (
+              <Pressable
+                key={i}
+                testID={`game-option-${i}`}
+                disabled={!!answered || busy}
+                onPress={() => onPick(i)}
+                style={[
+                  styles.opt,
+                  two ? styles.optTwo : styles.optFour,
+                  isRight && { borderColor: theme.accent, backgroundColor: '#1d2a0c' },
+                  isWrongPick && { borderColor: theme.hot, backgroundColor: '#2a0d16' },
+                ]}
+              >
+                {o.image ? <Image source={{ uri: o.image }} style={two ? styles.optImgBig : styles.optImg} /> : null}
+                <Text style={[styles.optText, two && { fontSize: 26 }]} numberOfLines={2} adjustsFontSizeToFit>
+                  {o.label}
+                </Text>
+              </Pressable>
+            )
+          })}
         </View>
-      ) : null}
-      <View style={two ? styles.optsTwo : styles.optsFour}>
-        {q.options.map((o, i) => {
-          const isRight = answered && i === answered.answer
-          const isWrongPick = answered && i === answered.pick && !answered.correct
-          return (
-            <Pressable
-              key={i}
-              testID={`game-option-${i}`}
-              disabled={!!answered || busy}
-              onPress={() => onPick(i)}
-              style={[
-                styles.opt,
-                two ? styles.optTwo : styles.optFour,
-                isRight && { borderColor: theme.accent, backgroundColor: '#1d2a0c' },
-                isWrongPick && { borderColor: theme.hot, backgroundColor: '#2a0d16' },
-              ]}
-            >
-              {o.image ? <Image source={{ uri: o.image }} style={two ? styles.optImgBig : styles.optImg} /> : null}
-              <Text style={[styles.optText, two && { fontSize: 26 }]} numberOfLines={2} adjustsFontSizeToFit>
-                {o.label}
-              </Text>
-            </Pressable>
-          )
-        })}
-      </View>
+        {answered ? (
+          <View style={styles.reveal}>
+            <Text style={[styles.verdict, { color: answered.correct ? theme.accent : theme.hot }]}>
+              {answered.correct ? `+${answered.points}` : answered.pick < 0 ? 'TOO SLOW' : 'NOPE'}
+            </Text>
+            <Text style={styles.revealText}>{answered.reveal}</Text>
+          </View>
+        ) : (
+          <Text style={styles.foot}>Data: CoinGecko API · answers stay on the server until you answer</Text>
+        )}
+      </ScrollView>
       {answered ? (
-        <View style={styles.reveal}>
-          <Text style={[styles.verdict, { color: answered.correct ? theme.accent : theme.hot }]}>
-            {answered.correct ? `+${answered.points}` : answered.pick < 0 ? 'TOO SLOW' : 'NOPE'}
-          </Text>
-          <Text style={styles.revealText}>{answered.reveal}</Text>
-          <Pressable testID="game-next" style={styles.primary} onPress={onNext}>
-            <Text style={styles.primaryText}>{answered.done ? 'SEE RESULT' : 'NEXT'}</Text>
-          </Pressable>
-        </View>
+        <Pressable testID="game-next" style={styles.primary} onPress={onNext}>
+          <Text style={styles.primaryText}>{answered.done ? 'SEE RESULT' : 'NEXT'}</Text>
+        </Pressable>
       ) : null}
-      <Text style={styles.foot}>Data: CoinGecko API · answers stay on the server until you answer</Text>
-    </ScrollView>
+    </View>
   )
 }
 
@@ -221,9 +240,24 @@ function Result({ play }: { play: GamePlay }) {
   const [sent, setSent] = useState(play.sent)
   const [picking, setPicking] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const conns = useQuery({ queryKey: ['connections', token], queryFn: () => getConnections(token!), enabled: !!token && picking })
+  const conns = useQuery({
+    queryKey: ['connections', token],
+    queryFn: () => getConnections(token!),
+    enabled: !!token && picking,
+  })
   const v = play.versus
-  const headline = v?.result === 'win' ? 'YOU WIN' : v?.result === 'loss' ? `${v.player.name.toUpperCase()} WINS` : v?.result === 'draw' ? 'DEAD HEAT' : play.correct >= 6 ? 'BIG BRAIN' : play.correct >= 4 ? 'NOT BAD' : 'NGMI (THIS TIME)'
+  const headline =
+    v?.result === 'win'
+      ? 'YOU WIN'
+      : v?.result === 'loss'
+        ? `${v.player.name.toUpperCase()} WINS`
+        : v?.result === 'draw'
+          ? 'DEAD HEAT'
+          : play.correct >= 6
+            ? 'BIG BRAIN'
+            : play.correct >= 4
+              ? 'NOT BAD'
+              : 'NGMI (THIS TIME)'
   const send = async (id: string) => {
     try {
       await sendChallenge(token!, play.id, id)
@@ -244,13 +278,17 @@ function Result({ play }: { play: GamePlay }) {
         </Text>
         {v ? (
           <Text style={[styles.muted, { marginTop: 8 }]}>
-            {v.score === null ? `Sent to ${v.player.name}. Waiting for their round.` : `${v.player.name}${v.player.verifiedSeeker ? ' ✓' : ''}: ${v.score}`}
+            {v.score === null
+              ? `Sent to ${v.player.name}. Waiting for their round.`
+              : `${v.player.name}${v.player.verifiedSeeker ? ' ✓' : ''}: ${v.score}`}
           </Text>
         ) : null}
       </View>
       {play.mode === 'solo' ? (
         sent ? (
-          <Text style={[styles.muted, { textAlign: 'center', marginVertical: 12 }]}>Challenge sent. They get the same 7 questions.</Text>
+          <Text style={[styles.muted, { textAlign: 'center', marginVertical: 12 }]}>
+            Challenge sent. They get the same 7 questions.
+          </Text>
         ) : (
           <Pressable testID="game-challenge" style={styles.primary} onPress={() => setPicking(!picking)}>
             <Text style={styles.primaryText}>🎯 CHALLENGE A FRIEND</Text>
@@ -271,12 +309,15 @@ function Result({ play }: { play: GamePlay }) {
             </Pressable>
           ))}
           {conns.data && !conns.data.connections.length ? (
-            <Text style={styles.muted}>No connections yet. Connect with someone after a duel or a punch-off.</Text>
+            <Text style={styles.muted}>No connections yet. Connect with someone after a Trading Duel.</Text>
           ) : null}
           {err ? <Text style={styles.err}>{err}</Text> : null}
         </View>
       ) : null}
-      <Pressable style={styles.secondary} onPress={() => router.replace({ pathname: '/game', params: { kind: play.kind } })}>
+      <Pressable
+        style={styles.secondary}
+        onPress={() => router.replace({ pathname: '/game', params: { kind: play.kind } })}
+      >
         <Text style={styles.secondaryText}>Play again</Text>
       </Pressable>
       {play.review?.map((r, i) => (
@@ -301,31 +342,70 @@ const styles = StyleSheet.create({
   timer: { height: 8, backgroundColor: theme.card, borderRadius: 4, marginVertical: 10, overflow: 'hidden' },
   timerFill: { height: 8, borderRadius: 4 },
   prompt: { color: theme.text, fontSize: 24, fontWeight: '800', marginBottom: 12 },
-  logo: { width: 140, height: 140, alignSelf: 'center', marginVertical: 12, borderRadius: 70 },
-  card: { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: theme.radius, padding: 14, marginBottom: 14, gap: 6 },
+  logo: { width: 120, height: 120, alignSelf: 'center', marginVertical: 8, borderRadius: 60 },
+  card: {
+    backgroundColor: theme.card,
+    borderColor: theme.cardBorder,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    padding: 14,
+    marginBottom: 14,
+    gap: 6,
+  },
   muted: { color: theme.muted, fontSize: 13 },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   statLabel: { color: theme.muted, fontSize: 15 },
   statValue: { color: theme.text, fontSize: 16, fontWeight: '700' },
   optsFour: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   optsTwo: { gap: 12 },
-  opt: { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 2, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  opt: {
+    backgroundColor: theme.card,
+    borderColor: theme.cardBorder,
+    borderWidth: 2,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   optFour: { width: '48%', paddingVertical: 20, paddingHorizontal: 8 },
   optTwo: { paddingVertical: 18, flexDirection: 'row' },
   optImg: { width: 34, height: 34, borderRadius: 17 },
   optImgBig: { width: 48, height: 48, borderRadius: 24 },
   optText: { color: theme.text, fontFamily: theme.comic, fontSize: 24 },
-  reveal: { alignItems: 'center', marginTop: 16, gap: 6 },
-  verdict: { fontFamily: theme.comic, fontSize: 40 },
+  reveal: { alignItems: 'center', marginTop: 12, gap: 4 },
+  verdict: { fontFamily: theme.comic, fontSize: 34 },
   revealText: { color: theme.text, fontSize: 15, textAlign: 'center' },
-  primary: { backgroundColor: theme.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center', marginVertical: 10, alignSelf: 'stretch', borderWidth: 3, borderColor: '#000' },
+  primary: {
+    backgroundColor: theme.accent,
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginVertical: 10,
+    alignSelf: 'stretch',
+    borderWidth: 3,
+    borderColor: '#000',
+  },
   primaryText: { color: '#000', fontFamily: theme.comic, fontSize: 24 },
-  secondary: { borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginVertical: 6, alignSelf: 'stretch' },
+  secondary: {
+    borderColor: theme.cardBorder,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginVertical: 6,
+    alignSelf: 'stretch',
+  },
   secondaryText: { color: theme.text, fontWeight: '700' },
   foot: { color: theme.muted, fontSize: 11, textAlign: 'center', marginTop: 18 },
   headline: { color: theme.accent, fontFamily: theme.comic, fontSize: 34 },
   big: { color: theme.gold, fontFamily: theme.comic, fontSize: 64 },
-  friendRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.cardBorder },
+  friendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: theme.cardBorder,
+  },
   friendName: { color: theme.text, fontSize: 16, fontWeight: '700' },
   friendGo: { color: theme.up, fontWeight: '800' },
   reviewRow: { flexDirection: 'row', gap: 10, paddingVertical: 6 },

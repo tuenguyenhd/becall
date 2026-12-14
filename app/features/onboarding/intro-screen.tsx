@@ -75,8 +75,8 @@ const PAGES: Page[] = [
       {
         icon: 'gecko',
         color: theme.accent,
-        title: 'Friends, chat and Punch-off',
-        text: 'Connect with players you met, challenge them to a duel or a 30-second boxing match.',
+        title: 'Friends, chat and party games',
+        text: 'Connect with players you met, unlock chat, rematch them or beat their score in CoinGecko quiz games.',
       },
     ],
   },

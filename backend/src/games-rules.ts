@@ -11,10 +11,10 @@ export type GameKind = 'ticker' | 'higher' | 'chart' | 'rug'
 export const KINDS: GameKind[] = ['ticker', 'higher', 'chart', 'rug']
 
 export const GAME_INFO: Record<GameKind, { title: string; line: string; emoji: string }> = {
-  ticker: { title: 'Guess the Ticker', line: 'See the logo, pick the ticker from 4', emoji: '🔤' },
-  higher: { title: 'Higher or Lower', line: 'Two coins: tap the bigger market cap', emoji: '⚖️' },
-  chart: { title: 'Name That Chart', line: 'An unlabelled 7-day chart: which coin?', emoji: '📈' },
-  rug: { title: 'Rug or Rich', line: "A hidden coin's stats: would it pass BeCall's safety checks?", emoji: '🧯' },
+  ticker: { title: 'Guess the Ticker', line: 'See the logo, pick the ticker', emoji: '🔤' },
+  higher: { title: 'Higher or Lower', line: 'Tap the bigger market cap', emoji: '⚖️' },
+  chart: { title: 'Name That Chart', line: 'A 7-day chart: whose is it?', emoji: '📈' },
+  rug: { title: 'Rug or Rich', line: 'Real coin stats: safe or a rug?', emoji: '🧯' },
 }
 
 export const QUESTIONS = 7

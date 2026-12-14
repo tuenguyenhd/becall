@@ -257,14 +257,6 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
       <Text style={styles.section}>MINI-GAMES & MORE</Text>
       <View style={styles.grid}>
         <Tile
-          testID="lobby-punch"
-          icon={<Text style={{ fontSize: 22 }}>🥊</Text>}
-          title="Punch-off"
-          line="30-second boxing vs a friend or Gecko Bot"
-          status="Spar now"
-          onPress={() => router.push('/punch?bot=1')}
-        />
-        <Tile
           testID="lobby-games"
           icon={<Text style={{ fontSize: 22 }}>🎮</Text>}
           title="Party games"

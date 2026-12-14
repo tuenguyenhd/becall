@@ -2,7 +2,7 @@
 
 **Out-trade a stranger in 5 minutes. CoinGecko referees.**
 
-BeCall is a native Android game for the Solana Seeker. The headline mode is the **Trading Duel**: you and another player each get 10,000 virtual USDC, the same coins and 5 minutes. Buy and sell at live CoinGecko on-chain prices; the best return wins. If nobody is waiting, play the **AI Trader** (powered by Claude) or Gecko Bot. Around it sit quick **Up or Down** prediction rounds, a wallet-signed Daily round, friends, chat and a punch-off mini-game. Every result is recorded on Solana devnet. No money is at stake: you play for EXP, levels, streaks and a place on the weekly boards.
+BeCall is a native Android game for the Solana Seeker. The headline mode is the **Trading Duel**: you and another player each get 10,000 virtual USDC, the same coins and 5 minutes. Buy and sell at live CoinGecko on-chain prices; the best return wins. If nobody is waiting, play the **AI Trader** (powered by Claude) or Gecko Bot. Around it sit quick **Up or Down** prediction rounds, a wallet-signed Daily round, friends, chat and CoinGecko party games you can play solo or against friends. Every result is recorded on Solana devnet. No money is at stake: you play for EXP, levels, streaks and a place on the weekly boards.
 
 <p>
   <img src="docs/screens/v2-home.png" width="200" alt="Home: Trading Duel first" />
@@ -29,8 +29,8 @@ The app talks to the hosted backend; you need no keys to try it.
 | **Quick round** | 5 min | SOL Up or Down. A new round every 5 minutes; everyone shares the same start and end price. +10 points and +20 EXP when right, streak bonuses at 3, 5 and 10. |
 | **Daily round** | 24 h | One trending Solana token a day. Your wallet signs the call as a memo on devnet. |
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
-| **Friends** | - | Connect with players you were matched against, quick-chat, challenge them to a Trading Duel or a Punch-off. Text chat only after both opt in. |
-| **Punch-off** | 30 s | A boxing mini-game against a friend or Gecko Bot. |
+| **Friends** | - | A social path: meet in a duel, both tap Connect, quick-chat with safe phrases, unlock text chat only if both agree, then rematch. Verified Seekers get their own board and full EXP from friend duels. |
+| **Party games** | 7 × 12 s | CoinGecko quizzes: **Guess the Ticker** (logo → ticker), **Higher or Lower** (bigger market cap), **Name That Chart** (unlabelled 7-day chart), **Rug or Rich** (real coin stats: would it pass BeCall's safety checks?). Solo for fun, or send your round to a connection: same questions, beat the score within 24 h. The server keeps the answers and times each question from when it is sent. Own leaderboard tab. |
 | **Ask Gecko** | - | Ask about any Solana token; answers use live CoinGecko data. Information, not advice. |
 
 **Coins.** Any Solana coin can be picked if it passes CoinGecko checks: at least $100K liquidity, $50K 24-hour volume, 30 trades in the last hour, a pool older than 24 hours, top-10 holders under 60%, GT Score of 40 or more, no live mint or freeze authority, not a honeypot, not still on a bonding curve. Coins under $10M market cap are marked **LOW CAP** and pay +20% EXP for a win against a player.
@@ -164,4 +164,3 @@ On-chain data provided by GeckoTerminal · Powered by [CoinGecko API](https://ww
 - Fighters: mascots of Solana community meme coins (BONK, WIF, POPCAT, MEW and others), shown with their logos from CoinGecko. The logos belong to their projects.
 - Fallback faces: [Open Peeps](https://www.openpeeps.com/) by Pablo Stanley (CC0), drawn on the phone with [DiceBear](https://www.dicebear.com/) (MIT).
 - Fight lettering: [Bangers](https://fonts.google.com/specimen/Bangers) by Vernon Adams (SIL Open Font License).
-- The punch-off mini-game was inspired by the boxing duel in Hang MU.

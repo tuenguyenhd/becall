@@ -3,16 +3,16 @@ import { theme } from '@/constants/theme'
 import type { Connection } from '@/features/social/social-api'
 
 /**
- * How friendships grow in BeCall, as a level path: meet someone in a duel or punch-off,
+ * How friendships grow in BeCall, as a level path: meet someone in a Trading Duel,
  * both tap Connect, send quick chat, then unlock text chat (both agree) and challenge each other.
  */
 export function SocialPath({ list, verifiedSeeker }: { list: Connection[]; verifiedSeeker: boolean }) {
   const raw = [
-    { k: 'Meet', d: 'Duel or punch-off a stranger', done: list.length > 0 },
+    { k: 'Meet', d: 'Trading Duel a stranger', done: list.length > 0 },
     { k: 'Connect', d: 'You both tap 🤝', done: list.length > 0 },
     { k: 'Quick chat', d: 'GG, rematch? Safe phrases', done: list.some((c) => c.lastMessage) },
-    { k: 'Unlock text', d: 'Both agree to free text', done: list.some((c) => c.text === 'on') },
-    { k: 'Squad up', d: 'Duels, punch-offs, party games', done: list.length >= 3 },
+    { k: 'Text chat', d: 'Both agree to free text', done: list.some((c) => c.text === 'on') },
+    { k: 'Squad up', d: 'Rematches and party games', done: list.length >= 3 },
   ]
   // A step counts once every step before it is done, so the path fills left to right.
   const steps = raw.map((s, i) => ({ ...s, done: raw.slice(0, i + 1).every((x) => x.done) }))

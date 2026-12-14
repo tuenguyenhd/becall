@@ -2,7 +2,7 @@
 
 Target: under 2:00, about 2 words a second. One takeaway: **a social trading arena on Solana Mobile, where friends duel and play on live CoinGecko data, and nobody can cheat.**
 
-Split asked for: about 40% social (connect, chat, social path, Seeker, friend challenges), 40% games and duels (Trading Duel, AI Trader, party games, Punch-off), 20% the rest (fair play, on-chain record, path to mainnet).
+Split asked for: about 40% social (connect, chat, social path, Seeker, friend challenges), 40% games and duels (Trading Duel, AI Trader, party games), 20% the rest (fair play, on-chain record, path to mainnet).
 
 | # | Spoken line | On screen (2-5 words) | Picture | Share |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Split asked for: about 40% social (connect, chat, social path, Seeker, friend ch
 | 6 | Best return wins, and the result goes on Solana where anyone can check it. | "On Solana. Checkable" | Result, Explorer memo | rest |
 | 7 | Then it gets social. Beat someone good? You both tap connect. | "GG. Connect." | Result: Connect button | social |
 | 8 | Your social path starts with safe quick chat. Keep playing together and unlock text chat, only if you both agree. | "Unlock chat together" | Friends: social path, chat | social |
-| 9 | Your friends list is your arena. Rematch the trade, or settle it in a thirty-second punch-off as your favourite Solana meme. | "Rematch. Or punch it out" | Friends row, Punch-off | social |
+| 9 | Your friends list is your arena. Pick a coin and call them back for a rematch in one tap. | "Rematch in one tap" | Friends row, TRADE invite | social |
 | 10 | Party games run on live CoinGecko data. Guess the ticker from its logo. Higher or lower market cap. Name that chart. | "Party games" | Games hub, Guess the Ticker, Higher or Lower | games |
 | 11 | Or Rug or Rich: real coin stats. Would it pass the safety checks? | "Rug or Rich?" | Rug or Rich question and reveal | games |
 | 12 | Play solo, or send your round to a friend. Same questions, beat their score. | "Beat my score" | Result: Challenge a friend | social |

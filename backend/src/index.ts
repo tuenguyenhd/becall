@@ -394,9 +394,9 @@ app.post('/v1/connections/:id/trade', async (c) => {
   const coin = typeof b.coin === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(b.coin) ? b.coin : 'any'
   return socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'trade', coin))
 })
-app.post('/v1/connections/:id/punch', (c) =>
-  socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'punch')),
-)
+// Punch-off was cut from v2 (15 Dec): nothing new can start.
+const punchRetired = (c: JsonCtx) => c.json({ error: 'retired', message: 'Punch-off is retired. Try a party game.' }, 410)
+app.post('/v1/connections/:id/punch', (c) => punchRetired(c))
 // ---------- Party games: CoinGecko quizzes, solo or against a friend ----------
 const gameRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
   try {
@@ -427,7 +427,7 @@ app.post('/v1/punch/fighter', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => punch.chooseFighter(c.env, c.get('wallet'), b.id))
 })
-app.post('/v1/punch/bot', (c) => socialRoute(c, () => punch.punchBot(c.env, c.get('wallet'))))
+app.post('/v1/punch/bot', (c) => punchRetired(c))
 app.get('/v1/punch/current', (c) => socialRoute(c, () => punch.punchCurrent(c.env, c.get('wallet'))))
 app.get('/v1/punch/:id', (c) => socialRoute(c, () => punch.punchView(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/punch/:id/progress', async (c) => {
