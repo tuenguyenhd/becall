@@ -1,0 +1,32 @@
+{
+  "segments": [
+    {"ids": ["1"], "shots": [{"src": "clips/v3/rec2.mp4", "start": 0.5, "end": 4}], "label": "LG phone · release build · live duel"},
+    {"ids": ["2"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 24, "end": 29.5}]},
+    {"ids": ["3"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 0.5, "end": 6}], "color": "#ff3d7f"},
+    {"ids": ["4"], "shots": [
+      {"src": "clips/v3/rec1.mp4", "start": 45, "end": 47.5},
+      {"src": "clips/v3/rec1.mp4", "start": 71, "end": 73.5},
+      {"src": "clips/v3/rec1.mp4", "start": 84, "end": 88}], "label": "AI Trader: Claude, same rules"},
+    {"ids": ["5"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 97, "end": 101.5}]},
+    {"ids": ["6"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 133, "end": 139, "zoom": [0, 900, 1080, 1150]}], "color": "#ffd23f"},
+    {"ids": ["7"], "shots": [{"src": "clips/v3/rec2.mp4", "start": 9, "end": 13, "zoom": [0, 850, 1080, 1000]}], "color": "#ffd23f"},
+    {"ids": ["8"], "shots": [
+      {"src": "clips/v3/rec2.mp4", "start": 13, "end": 16, "zoom": [0, 850, 1080, 1000]},
+      {"src": "clips/v3/rec1.mp4", "start": 156, "end": 159, "zoom": [0, 1250, 1080, 1090]}], "color": "#ffd23f"},
+    {"ids": ["9"], "shots": [
+      {"src": "clips/v3/rec6.mp4", "start": 5, "end": 8},
+      {"src": "clips/v3/rec6.mp4", "start": 22, "end": 25, "zoom": [0, 900, 1080, 1000]},
+      {"src": "clips/v3/rec6.mp4", "start": 64, "end": 67, "zoom": [0, 1000, 1080, 750]}], "label": "Solana devnet"},
+    {"ids": ["10"], "shots": [{"src": "clips/v3/rec2.mp4", "start": 38, "end": 46}]},
+    {"ids": ["11"], "shots": [
+      {"src": "clips/v3/rec6.mp4", "start": 92, "end": 94},
+      {"src": "clips/v3/rec2.mp4", "start": 90, "end": 92},
+      {"src": "clips/v3/rec6.mp4", "start": 119, "end": 122},
+      {"src": "clips/v3/rec6.mp4", "start": 137, "end": 139}], "color": "#ff3d7f"},
+    {"ids": ["12"], "shots": [
+      {"src": "clips/v3/rec7.mp4", "start": 1, "end": 3.5},
+      {"src": "clips/v3/rec7.mp4", "start": 8.5, "end": 11}], "label": "Test wallets"},
+    {"ids": ["12b"], "full": true, "shots": [{"src": "clips/v3/cards/mainnet.png", "dur": 9}]},
+    {"ids": ["13"], "full": true, "hold": 2.0, "shots": [{"src": "clips/v3/cards/end.png", "dur": 6}]}
+  ]
+}
