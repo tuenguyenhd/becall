@@ -15,98 +15,74 @@ type Page = {
 
 const PAGES: Page[] = [
   {
-    title: 'Call the market.\nProve you are good.',
-    lead: 'Pick ▲ Up or ▼ Down on a real Solana token. The real price decides. No money is at stake: you play for EXP, levels and your place on the board.',
+    title: 'Out-trade a stranger.\nCoinGecko referees.',
+    lead: 'A 5-minute Trading Duel: 10,000 virtual USDC each, the same coins, best return wins. No money is at stake: you play for EXP, levels and the weekly boards.',
     rows: [
       {
         icon: 'chart-line',
         color: theme.up,
-        title: 'Real prices',
-        text: 'Live CoinGecko on-chain data for every call.',
+        title: 'Real prices, every 15 s',
+        text: 'Live CoinGecko on-chain prices for any Solana coin that passes its safety checks.',
       },
       {
-        icon: 'check-decagram',
-        color: theme.accent,
-        title: 'Your calls, on-chain',
-        text: 'Each call is written to Solana devnet with its price and time, so you can check it in the explorer.',
+        icon: 'robot-outline',
+        color: theme.hot,
+        title: 'Nobody online? Play the AI Trader',
+        text: 'Claude trades the other side by the same rules as you.',
       },
     ],
   },
   {
-    title: 'Four ways to play',
-    lead: 'All of them are on the Home screen.',
+    title: 'No peeking. Ever.',
+    lead: 'Every price you act on is taken after you commit, so nobody can trade on a move they already saw.',
     rows: [
+      {
+        icon: 'timer-sand',
+        color: theme.gold,
+        title: 'Orders fill 60 s later',
+        text: 'At the CoinGecko price a minute after you tap. No cancel, no edit.',
+      },
+      {
+        icon: 'lock-clock',
+        color: theme.accent,
+        title: 'Locked before the bell',
+        text: 'Hold 60 s before selling. Last minute closed. Prediction entries close before the start price.',
+      },
+      {
+        icon: 'check-decagram',
+        color: theme.up,
+        title: 'Results on Solana',
+        text: 'Every result is written to devnet with a hash of the order log.',
+      },
+    ],
+  },
+  {
+    title: 'More ways to play',
+    lead: 'All on the Home screen.',
+    rows: [
+      {
+        icon: 'crystal-ball',
+        color: theme.up,
+        title: 'Quick round · 5 min',
+        text: 'SOL up or down. A new round every 5 minutes.',
+      },
       {
         icon: 'calendar-today',
         color: theme.accent,
-        title: 'Daily Call · 24 h',
-        text: 'One new token a day. Your wallet signs it. Keeps your streak alive.',
-      },
-      {
-        icon: 'lightning-bolt',
-        color: '#ffd23f',
-        title: 'Lightning · 5 min',
-        text: 'Same token, quick result. 5 a day, no wallet step.',
-      },
-      {
-        icon: 'sword-cross',
-        color: theme.accent,
-        title: 'The Pit · 3 min',
-        text: 'Up or Down against a player or Gecko Bot. Then settle it with friends in a 30-second punch-off.',
+        title: 'Daily round · 24 h',
+        text: 'One trending token a day, signed by your wallet. Keeps your streak alive.',
       },
       {
         icon: 'rocket-launch',
         color: theme.down,
-        title: 'Big Move · 1 h',
-        text: 'Opens when a token moves sharply. Chase it or fade it.',
-      },
-    ],
-  },
-  {
-    title: 'Hold to show confidence',
-    lead: 'Hold the button longer to go 2x or 3x. Bigger win if you are right, bigger loss if not.',
-    rows: [
-      {
-        icon: 'arrow-up-bold-circle',
-        color: theme.accent,
-        title: 'Right: about +100 EXP × confidence',
-        text: 'Up to 3× more when you go against the crowd. Shorter games pay less.',
-      },
-      {
-        icon: 'arrow-down-bold-circle',
-        color: theme.danger,
-        title: 'Wrong: −40 / −160 / −360',
-        text: 'Losses grow fast, so go 3x only when you are sure. Moves under 0.05% are a push.',
-      },
-      {
-        icon: 'account-multiple',
-        color: theme.up,
-        title: 'Beat an opponent: bonus',
-        text: '+50 for a player, +20 for Gecko Bot, when they picked the other side. Shorter games scale it down.',
-      },
-    ],
-  },
-  {
-    title: 'Come back every day',
-    lead: 'A new token and new missions every day.',
-    rows: [
-      {
-        icon: 'fire',
-        color: theme.down,
-        title: 'Streak',
-        text: 'Make the Daily Call each day to keep your fire going.',
-      },
-      {
-        icon: 'trophy',
-        color: '#ffd23f',
-        title: 'Weekly board',
-        text: 'Climb the leaderboard. Seeker owners get their own board.',
+        title: 'Launch Rush · 3 min',
+        text: 'A token just graduated from its launchpad. Tap Moon, Hold or Dump. Gecko scans it with AI.',
       },
       {
         icon: 'gecko',
         color: theme.accent,
-        title: 'Ask Gecko',
-        text: 'Ask about any Solana token. Information, not advice.',
+        title: 'Friends, chat and Punch-off',
+        text: 'Connect with players you met, challenge them to a duel or a 30-second boxing match.',
       },
     ],
   },

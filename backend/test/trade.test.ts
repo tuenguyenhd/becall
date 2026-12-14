@@ -20,6 +20,8 @@ describe('trading duel EXP', () => {
     expect(expFor({ ...base, theirFills: 0 })).toBe(15)
     expect(expFor({ ...base, pairToday: 4 })).toBe(15)
     expect(expFor({ ...base, rewardedToday: 20 })).toBe(0)
+    expect(expFor({ ...base, arranged: true })).toBe(15)
+    expect(expFor({ ...base, arranged: true, bothVerified: true })).toBe(80)
   })
 })
 

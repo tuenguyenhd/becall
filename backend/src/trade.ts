@@ -22,6 +22,7 @@ import {
   sideResult,
   slotAtOrAfter,
   START_CASH,
+  FEE,
   TRADING_CUTOFF,
   valueOf,
   MAX_ORDERS,
@@ -30,7 +31,7 @@ import {
   isStale,
 } from './fairplay'
 import { anchorMemo } from './memo'
-import { Asset, getAssets, registerAsset, snapshots, SOL, watch } from './oracle'
+import { Asset, getAssets, registerAsset, snapshots, SOL, watch, hasRoom } from './oracle'
 import { levelOf } from './users'
 
 export const WIN_EXP = 80
@@ -62,6 +63,7 @@ export interface TradeRow {
   opponent_kind: OpponentKind
   ai_style: AiStyle | null
   ai_fell_back: number
+  arranged: number | null
   ai_fails: number
   length_s: number
   assets: string
@@ -153,7 +155,15 @@ async function activeTrade(env: Env, wallet: string) {
 
 // ---------- matchmaking ----------
 
-async function createTrade(env: Env, a: string, b: string | null, kind: OpponentKind, coins: Asset[], style: AiStyle | null = null) {
+async function createTrade(
+  env: Env,
+  a: string,
+  b: string | null,
+  kind: OpponentKind,
+  coins: Asset[],
+  style: AiStyle | null = null,
+  arranged = false,
+) {
   const sol = coins.find((c) => c.address === SOL) ?? (await registerAsset(env, SOL))
   const assets: Asset[] = []
   for (const c of [...coins, sol]) if (!assets.some((x) => x.address === c.address)) assets.push(c)
@@ -161,12 +171,14 @@ async function createTrade(env: Env, a: string, b: string | null, kind: Opponent
   const t0 = slotAtOrAfter(t + READY_SECONDS)
   const tEnd = t0 + DUEL_LENGTH
   const id = crypto.randomUUID()
+  if (!(await hasRoom(env, assets.map((x) => x.address))))
+    throw new TradeError(409, 'Too many coins in play right now. Pick SOL or a coin already trending, or try again in a minute.')
   await watch(env, assets.map((x) => x.address), tEnd + 300)
   await env.DB.prepare(
-    `INSERT INTO trade_duels (id, wallet_a, wallet_b, opponent_kind, ai_style, length_s, assets, t0, t_end, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?)`,
+    `INSERT INTO trade_duels (id, wallet_a, wallet_b, opponent_kind, ai_style, length_s, assets, t0, t_end, status, created_at, arranged)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?, ?)`,
   )
-    .bind(id, a, b, kind, style, DUEL_LENGTH, JSON.stringify(assets), t0, tEnd, t)
+    .bind(id, a, b, kind, style, DUEL_LENGTH, JSON.stringify(assets), t0, tEnd, t, arranged ? 1 : 0)
     .run()
   return id
 }
@@ -253,7 +265,7 @@ export async function startFromInvite(env: Env, from: string, to: string, coinPr
   for (const w of [from, to]) if (await activeTrade(env, w)) throw new TradeError(409, 'One of you is already in a Trading Duel.')
   const coin = await coinFor(env, coinPref === 'any' ? 'random' : coinPref)
   await env.DB.prepare("UPDATE trade_queue SET status = 'left' WHERE wallet IN (?, ?) AND status = 'waiting'").bind(from, to).run()
-  return createTrade(env, from, to, 'player', [coin])
+  return createTrade(env, from, to, 'player', [coin], null, true)
 }
 
 // ---------- orders: one path for players, the AI Trader and Gecko Bot ----------
@@ -422,12 +434,18 @@ export function expFor(a: {
   lowCap: boolean
   rewardedToday: number
   pairToday: number
+  /** Started from a friend challenge or a rematch, so the two players chose each other. */
+  arranged?: boolean
+  bothVerified?: boolean
 }): number {
   if (a.myFills === 0 || a.rewardedToday >= REWARDED_PER_DAY) return 0
   const house = a.kind !== 'player'
   const participation = house ? Math.ceil(FINISH_EXP / 2) : FINISH_EXP
   // Beating someone who never traded, or a fourth same-pair duel today, earns participation only.
   if ((a.outcome === 'win' && a.theirFills === 0) || (!house && a.pairToday > SAME_PAIR_PER_DAY)) return participation
+  // Two accounts that chose each other could hand one a win (audit 14 Dec): arranged duels pay
+  // participation only, unless both are verified Seeker owners (one device, one wallet).
+  if (a.arranged && !a.bothVerified) return participation
   let exp = a.outcome === 'win' ? WIN_EXP : a.outcome === 'draw' ? DRAW_EXP : FINISH_EXP
   if (a.outcome === 'win' && a.lowCap && !house) exp = Math.round(exp * (1 + LOW_CAP_BONUS))
   return house ? Math.ceil(exp / 2) : exp
@@ -458,8 +476,15 @@ async function settle(env: Env, d: TradeRow, now: number) {
   const sideB = sideResult(all.filter((o) => o.actor === actorOf(d, 'b')), finals, d.t_end)
   const winner = decideTrade(sideA, sideB)
   const log = orderLog(all)
-  const hash = await sha256Hex(JSON.stringify(log))
+  // The hash covers the orders and the final prices used, so the whole result can be recomputed.
+  const hash = await sha256Hex(JSON.stringify({ log, finals }))
   const lowCap = assetsOf(d).some((a) => a.lowCap)
+  const bothVerified =
+    !!d.arranged &&
+    !!d.wallet_b &&
+    ((await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE wallet IN (?, ?) AND verified_seeker = 1')
+      .bind(d.wallet_a, d.wallet_b)
+      .first<{ n: number }>())?.n ?? 0) === 2
   const start = Date.parse(utcDay(d.t_end * 1000)) / 1000
   const expOf = async (w: string | null, mine: typeof sideA, theirs: typeof sideB, outcome: 'win' | 'draw' | 'loss') => {
     if (!w) return 0
@@ -483,6 +508,8 @@ async function settle(env: Env, d: TradeRow, now: number) {
       lowCap,
       rewardedToday: today?.n ?? 0,
       pairToday: (pair?.n ?? 0) + 1,
+      arranged: !!d.arranged,
+      bothVerified,
     })
   }
   const outA = winner === 'draw' ? 'draw' : winner === 'a' ? 'win' : 'loss'
@@ -580,7 +607,7 @@ async function opponentCard(env: Env, d: TradeRow, me: 'a' | 'b') {
   if (d.opponent_kind !== 'player') {
     return {
       kind: d.opponent_kind,
-      name: d.opponent_kind === 'ai' && !d.ai_fell_back ? 'AI Trader' : 'Gecko Bot',
+      name: d.opponent_kind === 'ai' ? (d.ai_fell_back ? 'AI Trader → Gecko Bot' : 'AI Trader') : 'Gecko Bot',
       label: d.opponent_kind === 'ai' ? 'AI Trader · powered by Claude' : 'Gecko Bot · rule-based',
       style: d.ai_style,
       fellBack: !!d.ai_fell_back,
@@ -795,7 +822,7 @@ export async function rematch(env: Env, id: string, wallet: string) {
     const claim = await env.DB.prepare("UPDATE trade_duels SET rematch_id = 'pending' WHERE id = ? AND rematch_id IS NULL").bind(d.id).run()
     if (claim.meta.changes) {
       if ((await activeTrade(env, d.wallet_a)) || (await activeTrade(env, d.wallet_b!))) throw new TradeError(409, 'One of you is already in a match.')
-      const next = await createTrade(env, d.wallet_a, d.wallet_b, 'player', coins.length ? coins : await getAssets(env, [SOL]))
+      const next = await createTrade(env, d.wallet_a, d.wallet_b, 'player', coins.length ? coins : await getAssets(env, [SOL]), null, true)
       await env.DB.prepare('UPDATE trade_duels SET rematch_id = ? WHERE id = ?').bind(next, d.id).run()
     }
   }
@@ -824,5 +851,28 @@ export async function history(env: Env, wallet: string) {
         txSignature: d.tx_signature,
       }
     }),
+  }
+}
+
+/**
+ * Public record of a finished match (no sign-in): the order log, the final prices and the hash the
+ * devnet memo carries. Anyone can recompute each side's value and check sha256({log, finals}).
+ */
+export async function publicLog(env: Env, id: string) {
+  const d = await getTrade(env, id)
+  if (!d || (d.status !== 'settled' && d.status !== 'void')) throw new TradeError(404, 'No finished match with this id.')
+  const all = await ordersOf(env, d.id)
+  return {
+    id: d.id,
+    rules: { startCash: START_CASH, fee: FEE, fillGap: FILL_GAP, tradingCutoff: TRADING_CUTOFF },
+    t0: d.t0,
+    tEnd: d.t_end,
+    assets: assetsOf(d).map((a) => ({ address: a.address, symbol: a.symbol, pool: a.pool })),
+    sides: { a: actorOf(d, 'a'), b: actorOf(d, 'b') },
+    result: { status: d.status, winner: d.winner, roiA: d.roi_a, roiB: d.roi_b, valueA: d.value_a, valueB: d.value_b },
+    log: orderLog(all),
+    finals: d.finals ? JSON.parse(d.finals) : null,
+    hash: d.log_hash,
+    txSignature: d.tx_signature,
   }
 }

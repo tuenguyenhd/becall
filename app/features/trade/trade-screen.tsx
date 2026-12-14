@@ -238,7 +238,7 @@ function Queue({ s, now, onSet }: { s: TradeStatus; now: number; onSet: (s: Trad
           <Text style={styles.primaryText}>{busy ? 'STARTING…' : 'PLAY THE AI TRADER NOW'}</Text>
         </Pressable>
       ) : (
-        <Text style={styles.muted}>The AI Trader steps in after 20 s</Text>
+        <Text style={styles.muted}>After 20 s you can play the AI Trader instead</Text>
       )}
       {error ? <Text style={styles.danger}>{error}</Text> : null}
       <Pressable onPress={() => void tradeLeave(token!).then(onSet)} style={{ padding: 10 }}>
@@ -587,15 +587,16 @@ function Results({ d, onSet, onDone }: { d: TradeDuel; onSet: (s: TradeStatus) =
           : 'NO CONTEST'
   const sub =
     outcome === 'win'
-      ? 'Diamond hands. GG.'
+      ? 'Out-traded them. GG.'
       : outcome === 'loss'
-        ? 'Paper hands this time. Run it back?'
+        ? 'Cooked this time. Run it back?'
         : outcome === 'draw'
           ? 'Same return to the cent.'
           : 'CoinGecko had no price at the bell. No EXP changed.'
   const color = outcome === 'win' ? theme.accent : outcome === 'loss' ? theme.hot : theme.gold
   useEffect(() => {
     if (outcome === 'win') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    else if (outcome === 'loss') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
   }, [outcome])
   const rematch = () => {
     setBusy(true)

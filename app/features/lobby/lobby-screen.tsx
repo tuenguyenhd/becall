@@ -119,7 +119,9 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
         : daily.result === 'LOSS'
           ? 'Lost this one'
           : 'Push'
-      : 'Called · settles in 24h'
+      : daily.settleAt > nowSec
+        ? `Called · settles in ${formatCountdown(daily.settleAt - nowSec)}`
+        : 'Called · settling now'
     : "Make today's call"
 
   const tap = (t: LobbyTarget) => {

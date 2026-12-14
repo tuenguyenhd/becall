@@ -446,7 +446,7 @@ export async function answerInvite(env: Env, wallet: string, inviteId: string, a
     .run()
   if (!claimed.meta.changes || !accept) return { ok: true }
   if (inv.kind === 'punch') return { ok: true, punch: await startPunch(env, inv.from_wallet, wallet) }
-  if (inv.kind === 'trade') {
+  if (inv.kind === 'trade' || inv.kind === 'duel') {
     try {
       return { ok: true, trade: await startFromInvite(env, inv.from_wallet, wallet, inv.token_pref) }
     } catch (e) {

@@ -171,6 +171,9 @@ export async function resolveCoin(env: Env, choice: unknown) {
   const c = await checkCoin(env, choice).catch(() => null)
   if (!c) throw new CoinError(404, 'CoinGecko does not know this coin.')
   if (!c.playable) throw new CoinError(409, c.reason ?? 'Not playable.')
+  // A quiet pool can keep the same price past the fill gap, so a duel coin must trade often (audit 14 Dec).
+  if ((c.trades1h ?? 0) < LIVELY_TRADES_1H)
+    throw new CoinError(409, `Too quiet right now: under ${LIVELY_TRADES_1H} trades in the last hour. Pick a busier coin.`)
   return registerAsset(env, choice)
 }
 

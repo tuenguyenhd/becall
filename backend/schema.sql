@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS trade_duels (
   status TEXT NOT NULL,                            -- ready, live, settled, void
   value_a REAL, value_b REAL, roi_a REAL, roi_b REAL, realized_a REAL, realized_b REAL,
   finals TEXT, winner TEXT, exp_a INTEGER, exp_b INTEGER,
+  arranged INTEGER NOT NULL DEFAULT 0,             -- friend challenge or rematch
   log_hash TEXT, tx_signature TEXT,
   rematch_a INTEGER, rematch_b INTEGER, rematch_id TEXT,
   bot_last_at INTEGER, ai_last_at INTEGER,
