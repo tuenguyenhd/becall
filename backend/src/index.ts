@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { kickTicker } from './ticker'
+import { oracleCleanup } from './oracle'
 import { cors } from 'hono/cors'
 import { address, createSolanaRpc } from '@solana/kit'
 import { getSeekerGenesisTokens, SGT_GROUP_ADDRESS } from '@solana-mobile/skr-genesis-token'
@@ -406,16 +408,19 @@ async function logCron(env: Env, name: string) {
   await env.DB.prepare('INSERT OR REPLACE INTO cron_log (name, ran_at) VALUES (?, ?)').bind(name, nowSec()).run()
 }
 
+export { Ticker } from './ticker'
+
 export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (event.cron === '5 0 * * *') {
-      ctx.waitUntil(Promise.all([ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')), gecko.geckoCleanup(env), social.socialCleanup(env)]))
+      ctx.waitUntil(Promise.all([oracleCleanup(env), ensurePrompt(env, utcDay()).then(() => logCron(env, 'prompt')), gecko.geckoCleanup(env), social.socialCleanup(env)]))
     } else {
       // M4 adds settlement and bot-fill here.
       ctx.waitUntil(
         Promise.all([
           logCron(env, 'minute'),
+          kickTicker(env).catch((e) => console.warn('ticker kick failed', e)),
           botFillAndRecheck(env),
           settleDue(env).then((n) => (n ? logCron(env, 'settle') : undefined)),
           dropStalePrepared(env),

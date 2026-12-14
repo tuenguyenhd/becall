@@ -22,7 +22,7 @@ export const DUEL_LIST_MIN_VOLUME = 3_000_000
 const WSOL = 'So11111111111111111111111111111111111111112'
 const SOL_IMAGE = 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png'
 /** Liquid-staking SOL, gold, stablecoins the generic rule misses, tokenized treasuries: they track something else. */
-const NOT_FOR_DUELS = /(.+sol$|^paxg$|^xaut$|^ust[bc]?$|^ousg$|^buidl$|^jaaa$|^usyc$|^jlp$|^usx$|^cash$)/i
+export const NOT_FOR_DUELS = /(.+sol$|^paxg$|^xaut$|^ust[bc]?$|^ousg$|^buidl$|^jaaa$|^usyc$|^jlp$|^usx$|^cash$)/i
 
 export class DuelError extends Error {
   constructor(

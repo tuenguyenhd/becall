@@ -18,3 +18,12 @@ crons = ["* * * * *", "5 0 * * *"]
 SIWS_DOMAIN = "becall-api.ted-233.workers.dev"
 API_ORIGIN = "https://becall-api.ted-233.workers.dev"
 # MAINNET_RPC_URL and DEVNET_RPC_URL are Secrets (they contain provider tokens). Code falls back to public RPCs.
+
+# The 15-second price clock (plan v2 B1.1).
+[[durable_objects.bindings]]
+name = "TICKER"
+class_name = "Ticker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ticker"]

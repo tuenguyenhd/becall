@@ -136,7 +136,7 @@ interface PoolPriceResponse {
 }
 
 /** The pool a token's live price is read from (see pickPricePool). Cached an hour. */
-async function topPool(env: Env, address: string) {
+export async function topPool(env: Env, address: string) {
   const r = await get<{ data: TrendingPool[] }>(
     env,
     `/networks/solana/tokens/${address}/pools?sort=h24_volume_usd_desc&page=1`,
@@ -261,3 +261,33 @@ export const num = (v: string | number | null | undefined): number | null => {
 
 /** "solana_<address>" -> "<address>" */
 export const stripNetwork = (id: string) => id.replace(/^solana_/, '')
+
+/** One pool with its prices and trading stats (cached `ttl` seconds). */
+export interface PoolDetail {
+  id: string
+  attributes: {
+    base_token_price_usd: string | null
+    quote_token_price_usd: string | null
+    reserve_in_usd: string | null
+    pool_created_at: string | null
+    market_cap_usd: string | null
+    fdv_usd: string | null
+    volume_usd: { h24: string | null }
+    transactions: { h1?: { buys: number; sells: number } }
+    launchpad_details?: { completed?: boolean | null } | null
+  }
+  relationships: { base_token: Rel; quote_token: Rel }
+}
+export const pool = (env: Env, id: string, ttl = 60) => get<{ data: PoolDetail }>(env, `/networks/solana/pools/${id}`, ttl)
+
+/** Up to 30 pools in one request, uncached: used by the price oracle. */
+export const poolsMulti = (env: Env, ids: string[]) =>
+  getRaw(env, `/networks/solana/pools/multi/${ids.join(',')}`) as Promise<{ data: PoolDetail[] }>
+
+/** A token's USD price from one pool, on whichever side of the pool it sits. */
+export function priceInPool(address: string, p: PoolDetail): number | null {
+  const isBase = p.relationships.base_token.data.id === `solana_${address}`
+  const isQuote = p.relationships.quote_token.data.id === `solana_${address}`
+  if (!isBase && !isQuote) return null
+  return num(isBase ? p.attributes.base_token_price_usd : p.attributes.quote_token_price_usd)
+}

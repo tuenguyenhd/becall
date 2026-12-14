@@ -129,3 +129,84 @@ CREATE TABLE IF NOT EXISTS punch_matches (
 );
 CREATE INDEX IF NOT EXISTS punch_a ON punch_matches (wallet_a, created_at);
 CREATE INDEX IF NOT EXISTS punch_b ON punch_matches (wallet_b, created_at);
+
+-- ---------- v2: price oracle (plan v2 B1) ----------
+CREATE TABLE IF NOT EXISTS price_snapshots (
+  slot INTEGER NOT NULL,          -- unix seconds, multiple of 15
+  address TEXT NOT NULL,
+  price REAL,                     -- null if the fetch failed for this asset
+  fetched_at INTEGER NOT NULL,
+  valid INTEGER NOT NULL,         -- 1 = usable for fills and settlement
+  PRIMARY KEY (slot, address)
+);
+CREATE INDEX IF NOT EXISTS price_snapshots_addr ON price_snapshots (address, slot);
+-- Assets the oracle prices: the pool each one is read from.
+CREATE TABLE IF NOT EXISTS oracle_assets (
+  address TEXT PRIMARY KEY, pool TEXT NOT NULL, symbol TEXT NOT NULL, image TEXT,
+  liquidity REAL, low_cap INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL
+);
+-- What must be priced every slot, and until when.
+CREATE TABLE IF NOT EXISTS oracle_watch (address TEXT PRIMARY KEY, until INTEGER NOT NULL);
+
+-- ---------- v2: Trading Duel (B3) ----------
+CREATE TABLE IF NOT EXISTS trade_queue (
+  wallet TEXT PRIMARY KEY, coin TEXT NOT NULL, verified INTEGER NOT NULL DEFAULT 0,
+  verified_only INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trade_duels (
+  id TEXT PRIMARY KEY,
+  wallet_a TEXT NOT NULL, wallet_b TEXT,
+  opponent_kind TEXT NOT NULL,                     -- player, ai, bot
+  ai_style TEXT, ai_fell_back INTEGER NOT NULL DEFAULT 0, ai_fails INTEGER NOT NULL DEFAULT 0,
+  length_s INTEGER NOT NULL,
+  assets TEXT NOT NULL,                            -- JSON [{address, symbol, pool, image, lowCap}]
+  t0 INTEGER NOT NULL, t_end INTEGER NOT NULL,
+  status TEXT NOT NULL,                            -- ready, live, settled, void
+  value_a REAL, value_b REAL, roi_a REAL, roi_b REAL, realized_a REAL, realized_b REAL,
+  finals TEXT, winner TEXT, exp_a INTEGER, exp_b INTEGER,
+  log_hash TEXT, tx_signature TEXT,
+  rematch_a INTEGER, rematch_b INTEGER, rematch_id TEXT,
+  bot_last_at INTEGER, ai_last_at INTEGER,
+  created_at INTEGER NOT NULL, settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS trade_duels_a ON trade_duels (wallet_a, created_at);
+CREATE INDEX IF NOT EXISTS trade_duels_b ON trade_duels (wallet_b, created_at);
+CREATE INDEX IF NOT EXISTS trade_duels_status ON trade_duels (status);
+CREATE TABLE IF NOT EXISTS trade_orders (
+  id TEXT PRIMARY KEY, duel_id TEXT NOT NULL,
+  actor TEXT NOT NULL,                             -- wallet, or 'ai' / 'bot'
+  side TEXT NOT NULL, address TEXT NOT NULL,
+  usd_amount REAL, quantity REAL,
+  submitted_at INTEGER NOT NULL, target_slot INTEGER NOT NULL,
+  fill_slot INTEGER, fill_price REAL, filled_qty REAL, filled_usd REAL, fee REAL,
+  status TEXT NOT NULL, reject_reason TEXT, reason_code TEXT
+);
+CREATE INDEX IF NOT EXISTS trade_orders_duel ON trade_orders (duel_id, actor);
+CREATE INDEX IF NOT EXISTS trade_orders_pending ON trade_orders (status, target_slot);
+CREATE TABLE IF NOT EXISTS trade_ai_decisions (
+  duel_id TEXT NOT NULL, at INTEGER NOT NULL,
+  action TEXT, asset TEXT, fraction REAL, reason TEXT,
+  status TEXT NOT NULL                             -- ok, timeout, invalid, fallback
+);
+CREATE TABLE IF NOT EXISTS ai_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL);
+
+-- ---------- v2: Prediction Challenge (B5) ----------
+CREATE TABLE IF NOT EXISTS prediction_rounds (
+  id TEXT PRIMARY KEY,              -- <challenge>:<t_start>
+  challenge TEXT NOT NULL,          -- quick, daily
+  address TEXT NOT NULL, symbol TEXT NOT NULL, image TEXT,
+  t_start INTEGER NOT NULL, length_s INTEGER NOT NULL,
+  p0 REAL, p0_slot INTEGER, p1 REAL, p1_slot INTEGER,
+  status TEXT NOT NULL,             -- open, live, settled, void
+  outcome TEXT, tx_signature TEXT, settled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS prediction_rounds_status ON prediction_rounds (status, t_start);
+CREATE TABLE IF NOT EXISTS prediction_entries (
+  round_id TEXT NOT NULL, wallet TEXT NOT NULL,
+  pick TEXT NOT NULL, confidence INTEGER,
+  submitted_at INTEGER NOT NULL,
+  memo TEXT, memo_signature TEXT, committed INTEGER NOT NULL DEFAULT 1,
+  result TEXT, points INTEGER, exp INTEGER,
+  PRIMARY KEY (round_id, wallet)
+);
+CREATE INDEX IF NOT EXISTS prediction_entries_wallet ON prediction_entries (wallet, submitted_at);

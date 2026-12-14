@@ -13,6 +13,12 @@ export interface Env {
   FAUCET_SECRET_KEY?: string
   ADMIN_TOKEN?: string
   ANTHROPIC_API_KEY?: string
+  /** The 15-second price clock (Durable Object). */
+  TICKER?: DurableObjectNamespace
+  /** Model for the AI Trader (var). */
+  CLAUDE_MODEL?: string
+  /** Global daily cap on AI Trader model calls (var). */
+  AI_TRADER_DAILY_CALLS?: string
   /** Ask Gecko global daily cap in USD (var). Default 3. */
   GECKO_DAILY_USD?: string
 }
