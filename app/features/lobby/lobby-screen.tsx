@@ -22,7 +22,6 @@ import type { PredictLobby } from '@/features/predict/quick-rounds'
 import { getTradeStatus } from '@/features/trade/trade-api'
 
 export const LIGHTNING_PER_DAY = 5
-const GECKO_PER_DAY = 10
 
 export type LobbyTarget =
   { tab: 'play'; horizon: Horizon } | { tab: 'duel' } | { tab: 'trade' } | { tab: 'friends' } | { tab: 'board' }
@@ -280,17 +279,6 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           onPress={() => (openMove ? tap({ tab: 'play', horizon: '24h' }) : setMoveInfo(true))}
         />
         <Tile
-          testID="lobby-gecko"
-          icon={<GeckoIcon size={26} />}
-          title="Ask Gecko"
-          line="AI on CoinGecko data"
-          status={gecko.data ? `${gecko.data.questionsLeft} of ${GECKO_PER_DAY} questions left` : 'Ask about any coin'}
-          onPress={() => {
-            void Haptics.selectionAsync()
-            router.push('/gecko')
-          }}
-        />
-        <Tile
           testID="lobby-board"
           icon={<Icon name="trophy" color="#ffd23f" />}
           title="Leaderboard"
@@ -299,6 +287,20 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           onPress={() => tap({ tab: 'board' })}
         />
       </View>
+
+      {/* Ask Gecko: a small helper, not a mode */}
+      <Pressable
+        testID="lobby-gecko"
+        style={styles.geckoChip}
+        onPress={() => {
+          void Haptics.selectionAsync()
+          router.push('/gecko')
+        }}
+      >
+        <GeckoIcon size={18} />
+        <Text style={styles.geckoChipText}>Ask Gecko about a coin</Text>
+        <Text style={styles.geckoChipMeta}>{gecko.data ? `${gecko.data.questionsLeft} left today` : ''}</Text>
+      </Pressable>
 
       <Text style={styles.footer}>On-chain data by GeckoTerminal · Powered by CoinGecko API</Text>
       <InfoSheet
@@ -373,6 +375,20 @@ function Tile({
 const styles = StyleSheet.create({
   screen: { padding: 16, gap: 14, paddingBottom: 24 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  geckoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    marginTop: 14,
+  },
+  geckoChipText: { color: theme.text, fontSize: 13, fontWeight: '600' },
+  geckoChipMeta: { color: theme.muted, fontSize: 12 },
   levelUp: {
     backgroundColor: theme.gold,
     borderRadius: 14,

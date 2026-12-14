@@ -73,12 +73,6 @@ const PAGES: Page[] = [
         text: 'One trending token a day, signed by your wallet. Keeps your streak alive.',
       },
       {
-        icon: 'rocket-launch',
-        color: theme.down,
-        title: 'Launch Rush · 3 min',
-        text: 'A token just graduated from its launchpad. Tap Moon, Hold or Dump. Gecko scans it with AI.',
-      },
-      {
         icon: 'gecko',
         color: theme.accent,
         title: 'Friends, chat and Punch-off',
