@@ -7,13 +7,15 @@ that matches the line (first and last words, and at least 85% of the words). Bad
 
 Input:  ../v3-script.md (the table: | # | Spoken line | ...)
 Output: lines/<id>.wav (48 kHz mono) and lines/report.txt
-Usage:  <InteractiveApp>/.venv-tts/bin/python narrate.py [--voice b-dry] [ids...]
+Usage:  <InteractiveApp>/.venv-tts/bin/python narrate.py [--script v4] [--voice b-dry] [ids...]
+        (--script v4 reads ../v4-script.md and writes lines-v4/)
 """
 import glob, os, re, subprocess, sys, wave
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = 'v3'
 OUT = os.path.join(HERE, 'lines')
 MODEL = 'mlx-community/VoxCPM2-8bit'
 # Spoken forms for words a model tends to misread.
@@ -22,7 +24,7 @@ SAY = {'BeCall': 'Bee-Call', 'CoinGecko': 'Coin Gecko', 'SOL': 'Sol', 'devnet': 
 
 def script_lines():
     rows = []
-    for ln in open(os.path.join(HERE, '..', 'v3-script.md')):
+    for ln in open(os.path.join(HERE, '..', f'{SCRIPT}-script.md')):
         m = re.match(r'\|\s*(\d+b?)\s*\|\s*([^|]+?)\s*\|', ln)
         if m:
             rows.append((m.group(1), m.group(2)))
@@ -59,7 +61,12 @@ def matches(text, heard):
 
 def main():
     args = sys.argv[1:]
+    global SCRIPT, OUT
     voice = 'b-dry'
+    if '--script' in args:
+        i = args.index('--script'); SCRIPT = args[i + 1]; del args[i:i + 2]
+        if SCRIPT != 'v3':
+            OUT = os.path.join(HERE, f'lines-{SCRIPT}')
     if '--voice' in args:
         i = args.index('--voice'); voice = args[i + 1]; del args[i:i + 2]
     ref_audio = os.path.join(HERE, 'cast', f'{voice}.wav')

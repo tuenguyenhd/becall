@@ -50,7 +50,7 @@ type Market = {
 
 /** Top Solana-ecosystem coins with logos, market caps and 7-day sparklines. One call, cached 30 minutes. */
 export function gameCoins(env: Env): Promise<Coin[]> {
-  return cg.remember(env, 'games:coins:v3', 30 * 60, async () => {
+  return cg.remember(env, 'games:coins:v4', 30 * 60, async () => {
     // Solana memes first (the degen half), then the wider Solana ecosystem; one list, no repeats.
     const q = (cat: string, n: number) =>
       cg.coreGet<Market[]>(env, `/coins/markets?vs_currency=usd&category=${cat}&order=market_cap_desc&per_page=${n}&page=1&sparkline=true&price_change_percentage=24h`)
@@ -60,7 +60,7 @@ export function gameCoins(env: Env): Promise<Coin[]> {
     const seen = new Set<string>()
     const out: Coin[] = []
     for (const m of rows) {
-      const sym = m.symbol.toUpperCase()
+      const sym = m.symbol.toUpperCase().replace(/^\$+/, '')
       if (!m.image || !m.market_cap || seen.has(sym)) continue
       if (STABLE_SYMBOL.test(sym) && sym !== 'SOL') continue
       if (NOT_FOR_DUELS.test(sym) && sym !== 'SOL') continue
