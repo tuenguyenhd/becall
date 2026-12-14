@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { missions } from './missions'
 import * as trade from './trade'
 import * as predict from './predict'
 import * as coins from './coins'
@@ -297,6 +298,8 @@ const v2Route = async (c: { json: (b: unknown, s?: number) => Response }, f: () 
     if (e instanceof trade.TradeError || e instanceof predict.PredictError || e instanceof coins.CoinError)
       return c.json({ error: 'game', message: e.message }, e.status)
     if (e instanceof social.SocialError) return c.json({ error: 'social', message: e.message }, e.status)
+    if (e instanceof trade.TradeError || e instanceof coins.CoinError)
+      return c.json({ error: 'social', message: e.message }, e.status as 400)
     throw e
   }
 }
@@ -324,6 +327,7 @@ app.post('/v1/predict/enter', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { roundId?: unknown; pick?: unknown }
   return v2Route(c, () => predict.enter(c.env, c.get('wallet'), b))
 })
+app.get('/v1/missions', async (c) => c.json(await missions(c.env, c.get('wallet'))))
 app.get('/v1/predict/history', (c) => v2Route(c, () => predict.history(c.env, c.get('wallet'))))
 
 // ---------- Ask Gecko ----------

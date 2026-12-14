@@ -20,7 +20,8 @@ export interface Invite {
   id: string
   from: Player
   at: number
-  kind: 'duel' | 'punch'
+  kind: 'duel' | 'punch' | 'trade'
+  coin?: { symbol: string; image: string | null } | null
 }
 export interface ChatMessage {
   id: string
@@ -90,6 +91,9 @@ export const setText = (token: string, id: string, allow: boolean) =>
   api<Conversation>(`/v1/connections/${id}/text`, { token, body: { allow } })
 export const challenge = (token: string, id: string) =>
   api<{ ok: true }>(`/v1/connections/${id}/challenge`, { token, body: {} })
+/** Challenge a connected player to a Trading Duel (plan v2 B6). */
+export const challengeTrade = (token: string, id: string) =>
+  api<{ ok: true }>(`/v1/connections/${id}/trade`, { token, body: {} })
 export const disconnect = (token: string, id: string) =>
   api<{ ok: true }>(`/v1/connections/${id}/disconnect`, { token, body: {} })
 export const block = (token: string, id: string) =>
@@ -99,7 +103,7 @@ export const reportMessage = (token: string, id: string, reason: string) =>
 export const clearChat = (token: string, id: string) =>
   api<Conversation>(`/v1/connections/${id}/clear`, { token, body: {} })
 export const answerInvite = (token: string, id: string, accept: boolean) =>
-  api<{ ok: true; punch?: string }>(`/v1/invites/${id}`, { token, body: { accept } })
+  api<{ ok: true; punch?: string; trade?: unknown }>(`/v1/invites/${id}`, { token, body: { accept } })
 export const getSettings = (token: string) => api<Settings>('/v1/settings', { token })
 export const saveSettings = (token: string, s: Partial<Settings> & { agreeRules?: boolean }) =>
   api<Settings>('/v1/settings', { token, body: s })

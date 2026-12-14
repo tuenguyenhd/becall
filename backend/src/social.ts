@@ -1,5 +1,7 @@
 // Connections, quick chat, text chat with consent, reports, blocks and duel challenges (plan 17.8, 17.14).
 // Privacy rule: a one-sided Connect request is never visible to the other player.
+import { resolveCoin } from './coins'
+import { getAssets } from './oracle'
 import { startFromInvite, TradeError } from './trade'
 import { startPunch } from './punch'
 import { checkText, PRESETS } from './chat-filter'
@@ -407,7 +409,12 @@ async function pendingInvites(env: Env, wallet: string) {
   const out = []
   for (const i of results) {
     const p = await env.DB.prepare(PLAYER).bind(i.from_wallet).first<PlayerRow>()
-    out.push({ id: i.id, from: playerView(p, i.from_wallet), at: i.created_at, kind: i.kind, coin: i.token_pref })
+    let coin: { symbol: string; image: string | null } | null = null
+    if (i.kind === 'trade' && i.token_pref && i.token_pref !== 'any') {
+      const [asset] = await getAssets(env, [i.token_pref]).catch(() => [])
+      if (asset) coin = { symbol: asset.symbol, image: asset.image }
+    }
+    out.push({ id: i.id, from: playerView(p, i.from_wallet), at: i.created_at, kind: i.kind, coin })
   }
   return out
 }
@@ -420,6 +427,8 @@ export async function challenge(env: Env, wallet: string, id: string, kind: 'due
     .bind(wallet, t - INVITE_TTL)
     .first<{ n: number }>()
   if ((open?.n ?? 0) >= 3) throw new SocialError(429, 'You already have 3 open challenges.')
+  // A trade challenge names a checked coin up front, so the invite shows it and accepting never fails on it.
+  if (kind === 'trade' && coin !== 'any') coin = (await resolveCoin(env, coin)).address
   await env.DB.prepare("INSERT INTO duel_invites (id, from_wallet, to_wallet, token_pref, status, created_at, kind) VALUES (?, ?, ?, ?, 'pending', ?, ?)")
     .bind(crypto.randomUUID(), wallet, other(c, wallet), coin, t, kind)
     .run()

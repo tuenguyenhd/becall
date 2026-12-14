@@ -8,7 +8,14 @@ import { Image } from 'expo-image'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { FighterFace, fighterFor, useFighters } from '@/features/punch/fighter-face'
 import { chooseFighter, punchChallenge } from '@/features/punch/punch-api'
-import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
+import {
+  answerInvite,
+  Connection,
+  getConnections,
+  phraseText,
+  Player,
+  challengeTrade,
+} from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatError } from '@/utils/format-error'
@@ -46,9 +53,23 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
         const conn = list.find((c) => c.player.wallet === inv?.from.wallet)
         router.push(conn ? `/punch?conn=${conn.id}` : '/punch')
       } else if (accept) {
+        void qc.invalidateQueries({ queryKey: ['trade'] })
         void qc.invalidateQueries({ queryKey: ['duel'] })
         onDuel()
       }
+    } catch (e) {
+      setError(formatError(e))
+    }
+  }
+
+  const [sent, setSent] = useState<string | null>(null)
+  async function trade(connectionId: string) {
+    if (!token) return
+    try {
+      setError(null)
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+      await challengeTrade(token, connectionId)
+      setSent(connectionId)
     } catch (e) {
       setError(formatError(e))
     }
@@ -88,14 +109,22 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
           <Text style={styles.name}>
             {i.kind === 'punch'
               ? `🥊 ${playerName(i.from)} wants to fight you`
-              : `⚔️ ${playerName(i.from)} challenges you`}
+              : i.kind === 'trade'
+                ? `📈 ${playerName(i.from)} wants a Trading Duel`
+                : `⚔️ ${playerName(i.from)} challenges you`}
           </Text>
           <Text style={styles.muted}>
-            {i.kind === 'punch' ? 'Punch-off · 30 seconds · block and punch' : 'Quick Duel · 3 minutes · Up or Down'}
+            {i.kind === 'punch'
+              ? 'Punch-off · 30 seconds · block and punch'
+              : i.kind === 'trade'
+                ? `5 minutes · 10K virtual USDC each${i.coin ? ` · $${i.coin.symbol} and SOL` : ''}`
+                : 'Quick Duel · 3 minutes · Up or Down'}
           </Text>
           <View style={styles.row}>
             <Pressable testID="invite-accept" onPress={() => answer(i.id, true)} style={[styles.primary, { flex: 1 }]}>
-              <Text style={styles.primaryText}>{i.kind === 'punch' ? 'FIGHT 🥊' : 'Accept'}</Text>
+              <Text style={styles.primaryText}>
+                {i.kind === 'punch' ? 'FIGHT 🥊' : i.kind === 'trade' ? 'TRADE 📈' : 'Accept'}
+              </Text>
             </Pressable>
             <Pressable onPress={() => answer(i.id, false)} style={[styles.secondary, { flex: 1 }]}>
               <Text style={styles.secondaryText}>Not now</Text>
@@ -108,19 +137,19 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
         <View style={styles.card}>
           <Text style={styles.name}>No connections yet</Text>
           <Text style={styles.muted}>
-            After a duel, tap 🤝 Connect. If your opponent taps it too, you&apos;re connected: send quick chat,
+            After a Trading Duel, tap 🤝 Connect. If your opponent taps it too, you&apos;re connected: send quick chat,
             challenge each other, and turn on text chat if you both want it.
           </Text>
           <Pressable testID="friends-play-duel" onPress={onDuel} style={[styles.primary, { marginTop: 8 }]}>
-            <Text style={styles.primaryText}>Play a Quick Duel</Text>
+            <Text style={styles.primaryText}>Play a Trading Duel</Text>
           </Pressable>
         </View>
       ) : (
         <>
-          <Text style={styles.muted}>🥊 Tap a friend's face to challenge them</Text>
+          <Text style={styles.muted}>🥊 Tap a face for a Punch-off · 📈 for a Trading Duel</Text>
           <View style={[styles.card, { paddingVertical: 4 }]}>
             {list.map((c) => (
-              <Row key={c.id} c={c} onFight={() => fight(c.id)} />
+              <Row key={c.id} c={c} onFight={() => fight(c.id)} onTrade={() => trade(c.id)} sent={sent === c.id} />
             ))}
           </View>
         </>
@@ -165,7 +194,17 @@ function FighterPicker() {
   )
 }
 
-function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
+function Row({
+  c,
+  onFight,
+  onTrade,
+  sent,
+}: {
+  c: Connection
+  onFight: () => void
+  onTrade: () => void
+  sent: boolean
+}) {
   const last = c.lastMessage
   const preview = last
     ? `${last.mine ? 'You: ' : ''}${last.kind === 'preset' ? phraseText(last.body) : last.body}`
@@ -202,6 +241,17 @@ function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
           {preview}
         </Text>
       </View>
+      <Pressable
+        testID={`trade-${c.player.wallet.slice(0, 4)}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Challenge ${playerName(c.player)} to a Trading Duel`}
+        onPress={onTrade}
+        disabled={sent}
+        hitSlop={6}
+        style={[styles.tradeBtn, sent && { opacity: 0.5 }]}
+      >
+        <Text style={styles.tradeText}>{sent ? 'SENT' : '📈 TRADE'}</Text>
+      </Pressable>
       {c.unread > 0 ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{c.unread}</Text>
@@ -222,6 +272,8 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
+  tradeBtn: { borderWidth: 2, borderColor: theme.up, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
+  tradeText: { color: theme.up, fontWeight: '900', fontSize: 13 },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
   faceBtn: {
     width: 56,

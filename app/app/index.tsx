@@ -8,6 +8,7 @@ import { HomeScreen } from '@/features/call/home-screen'
 import { LeaderboardScreen } from '@/features/board/leaderboard-screen'
 import { ProfileScreen } from '@/features/profile/profile-screen'
 import { DuelScreen } from '@/features/duel/duel-screen'
+import { TradeScreen } from '@/features/trade/trade-screen'
 import { FriendsScreen, useConnections } from '@/features/social/friends-screen'
 import { LobbyScreen, LobbyTarget } from '@/features/lobby/lobby-screen'
 import type { Horizon } from '@/features/call/call-api'
@@ -16,14 +17,14 @@ import { useSession } from '@/features/session/session-provider'
 import { WarmupScreen } from '@/features/warmup/warmup-screen'
 import { IntroScreen } from '@/features/onboarding/intro-screen'
 
-type Tab = 'home' | 'play' | 'duel' | 'friends' | 'board' | 'me'
+type Tab = 'home' | 'trade' | 'play' | 'duel' | 'friends' | 'board' | 'me'
 // Board opens from the lobby; it is not in the bar.
 const TABS: { id: Tab; label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] }[] = [
   { id: 'home', label: 'Home', icon: 'home-variant' },
-  { id: 'play', label: 'Calls', icon: 'lightning-bolt' },
-  { id: 'duel', label: 'Duel', icon: 'sword-cross' },
+  { id: 'trade', label: 'Trade', icon: 'chart-line-variant' },
+  { id: 'play', label: 'Predict', icon: 'crystal-ball' },
   { id: 'friends', label: 'Friends', icon: 'account-group' },
-  { id: 'me', label: 'Me', icon: 'account-circle' },
+  { id: 'me', label: 'Profile', icon: 'account-circle' },
 ]
 const WARMUP_SKIPPED = 'becall.warmup-skipped'
 const INTRO_SEEN = 'becall.intro-seen'
@@ -78,10 +79,12 @@ export default function Index() {
             <LobbyScreen go={go} onHelp={() => setIntroSeen(false)} />
           ) : tab === 'play' ? (
             <HomeScreen start={start} />
+          ) : tab === 'trade' ? (
+            <TradeScreen />
           ) : tab === 'duel' ? (
             <DuelScreen />
           ) : tab === 'friends' ? (
-            <FriendsScreen onDuel={() => setTab('duel')} />
+            <FriendsScreen onDuel={() => setTab('trade')} />
           ) : tab === 'board' ? (
             <LeaderboardScreen />
           ) : (

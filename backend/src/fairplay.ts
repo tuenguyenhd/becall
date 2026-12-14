@@ -6,8 +6,13 @@
 
 /** Snapshot spacing, seconds. */
 export const SLOT = 15
-/** Fill gap G: an order received at t fills at the first valid snapshot with slot >= t + G. */
-export const FILL_GAP = 30
+/**
+ * Fill gap G: an order received at t fills at the first valid snapshot with slot >= t + G.
+ * Measured 14 Dec 2026 on CoinGecko Pro pool prices every 15 s: SOL never held one price longer than
+ * 30 s while the pool traded continuously, so CoinGecko's indexing delay is under 30 s and G = 2 x 30 s.
+ * Coins that stop trading are covered by STALE_AFTER.
+ */
+export const FILL_GAP = 60
 /** A bought amount can be sold only this long after it filled. */
 export const MIN_HOLD = 60
 /** No new orders in the last part of a duel. */
@@ -16,7 +21,11 @@ export const TRADING_CUTOFF = 60
 export const FETCH_WINDOW = 10
 /** No valid snapshot this long after the target slot: the order is rejected or the match void. */
 export const ORACLE_TIMEOUT = 60
-/** A coin whose valid price has not changed this long is stale: new orders are refused. */
+/**
+ * A coin whose valid price has not changed this long is stale: new orders are refused (plan value).
+ * A pool price only moves when the pool trades; busy coins move every 15-30 s, quieter ones about once
+ * a minute, so 90 s separates "quiet" from "not trading".
+ */
 export const STALE_AFTER = 90
 /** Final-price guard: a final move larger than this against the price 60 s earlier is ignored. */
 export const FINAL_GUARD = 0.2

@@ -63,11 +63,12 @@ function place(orders: Order[], side: 'BUY' | 'SELL', address: string, fraction:
 describe('fill gap', () => {
   it('fills at the first valid snapshot with slot >= receive time + G, never earlier', () => {
     const t = 1_000_037
-    expect(fillSlotFor(t)).toBe(1_000_080) // 1_000_067 rounded up to the 15 s grid
-    expect(fillSlotFor(t)).toBeGreaterThanOrEqual(t + FILL_GAP)
-    const snaps = [snap(1_000_050, 99), snap(1_000_065, 100), snap(1_000_080, 101, false), snap(1_000_095, 102)]
-    // the 080 snapshot is invalid, so the next valid one is used; earlier ones never are
-    expect(priceFor(snaps, fillSlotFor(t), 1_000_100)).toEqual({ status: 'ok', slot: 1_000_095, price: 102 })
+    const target = fillSlotFor(t)
+    expect(target).toBeGreaterThanOrEqual(t + FILL_GAP)
+    expect(target - (t + FILL_GAP)).toBeLessThan(15) // the next slot on the 15 s grid
+    const snaps = [snap(target - 30, 99), snap(target - 15, 100), snap(target, 101, false), snap(target + 15, 102)]
+    // the target snapshot is invalid, so the next valid one is used; earlier ones never are
+    expect(priceFor(snaps, target, target + 20)).toEqual({ status: 'ok', slot: target + 15, price: 102 })
   })
   it('waits while the target slot is in the future, fails after the oracle timeout', () => {
     expect(priceFor([], 1_000_080, 1_000_079).status).toBe('wait')
@@ -220,13 +221,13 @@ describe('gecko bot', () => {
 })
 
 describe('prediction rounds', () => {
-  it('closes entries 30 s before the start price and joins the next open round', () => {
+  it('closes entries 60 s before the start price and joins the next open round', () => {
     expect(openRoundStart(1_000, 300)).toBe(1_200)
-    expect(openRoundStart(1_169, 300)).toBe(1_200)
-    expect(openRoundStart(1_170, 300)).toBe(1_500) // inside the lock: next round
+    expect(openRoundStart(1_139, 300)).toBe(1_200)
+    expect(openRoundStart(1_140, 300)).toBe(1_500) // inside the lock: next round
     expect(openRoundStart(1_200, 300)).toBe(1_500)
-    expect(entriesOpen(1_169, 1_200)).toBe(true)
-    expect(entriesOpen(1_170, 1_200)).toBe(false)
+    expect(entriesOpen(1_139, 1_200)).toBe(true)
+    expect(entriesOpen(1_140, 1_200)).toBe(false)
   })
   it('decides up, down and push', () => {
     expect(roundOutcome(100, 100.005, 0.0001)).toBe('PUSH')

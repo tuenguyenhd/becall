@@ -1,5 +1,5 @@
 // Prediction Challenge, Quick rounds (plan v2 B5): a shared SOL round every 5 minutes, clock-aligned.
-// Entries close 30 s before the start price; P0 and P1 are oracle snapshots that everyone shares.
+// Entries close 60 s (the fill gap) before the start price; P0 and P1 are oracle snapshots that everyone shares.
 import { Env, nowSec, utcDay } from './env'
 import { entriesOpen, ENTRY_LOCK, latestPrice, openRoundStart, priceFor, QUICK_LENGTH, QUICK_PUSH, roundOutcome, sha256Hex } from './fairplay'
 import { anchorMemo } from './memo'
@@ -105,7 +105,7 @@ export async function lobby(env: Env, wallet: string) {
   const next = await ensureRound(env, nextStart)
   const liveStart = Math.floor(now / QUICK_LENGTH) * QUICK_LENGTH
   const live = await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(liveStart)).first<RoundRow>()
-  // The round whose entries just closed (starting within 30 s) is also shown, locked.
+  // The round whose entries just closed (starting within a minute) is also shown, locked.
   const lockedStart = liveStart + QUICK_LENGTH
   const locked = lockedStart !== nextStart ? await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(lockedStart)).first<RoundRow>() : null
   const recent = await env.DB.prepare(
@@ -132,7 +132,7 @@ export async function enter(env: Env, wallet: string, body: { roundId?: unknown;
   const now = nowSec()
   const r = await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(String(body.roundId ?? '')).first<RoundRow>()
   if (!r || r.challenge !== 'quick') throw new PredictError(404, 'Round not found.')
-  // Server time only: entries close 30 s before the start price.
+  // Server time only: entries close one fill gap before the start price.
   if (!entriesOpen(now, r.t_start)) throw new PredictError(409, 'Entries for this round are closed. Join the next one.')
   const ins = await env.DB.prepare(
     'INSERT OR IGNORE INTO prediction_entries (round_id, wallet, pick, submitted_at) VALUES (?, ?, ?, ?)',

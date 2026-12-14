@@ -1,3 +1,4 @@
+import { QuickRounds } from '@/features/predict/quick-rounds'
 import { router } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
@@ -43,7 +44,7 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
     enabled: !!token,
     refetchInterval: 60_000,
   })
-  const nowSec = Math.floor(Date.now() / 1000)
+  const nowSec = useNow()
   // Show open Big moves, and closed ones while the player's call on them is open or settled in the last hour.
   const moves = (live.data?.moves ?? [])
     .map((m) => ({ move: m, mine: calls.data?.calls.find((c) => c.promptId === m.id) }))
@@ -58,7 +59,6 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; tone: 'muted' | 'danger' } | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [pickedHorizon, setPickedHorizon] = useState(false)
   const [rules, setRules] = useState(false)
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
@@ -72,13 +72,9 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   const [seenStart, setSeenStart] = useState<number | undefined>()
   if (start && start.n !== seenStart) {
     setSeenStart(start.n)
-    setHorizon(start.horizon)
-    setPickedHorizon(true)
+    // v2: Lightning is hidden; every entry point opens the Daily round.
+    setHorizon('24h')
   }
-  // Once today's daily call is made, open on Lightning (unless the player picked a tab).
-  useEffect(() => {
-    if (dailyDone && !pickedHorizon && lightningLeft > 0) setHorizon('5m')
-  }, [dailyDone, pickedHorizon, lightningLeft])
 
   async function onCall(side: 'UP' | 'DOWN', confidence: number) {
     if (busy) return
@@ -122,7 +118,7 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   return (
     <ScrollView ref={scrollRef} contentContainerStyle={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.brand}>Calls</Text>
+        <Text style={styles.brand}>Predict</Text>
         <Pressable
           testID="open-gecko"
           accessibilityLabel="Ask Gecko"
@@ -172,26 +168,7 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
         <Attribution {...attribution} />
       </View>
 
-      <View style={styles.toggle}>
-        <ToggleButton
-          active={horizon === '24h'}
-          onPress={() => {
-            setPickedHorizon(true)
-            setHorizon('24h')
-          }}
-          title="Daily"
-          sub={dailyDone ? 'done ✓' : '24 hours'}
-        />
-        <ToggleButton
-          active={horizon === '5m'}
-          onPress={() => {
-            setPickedHorizon(true)
-            setHorizon('5m')
-          }}
-          title="Lightning"
-          sub={lightningLeft > 0 ? `5 min · ${lightningLeft} left` : 'done ✓'}
-        />
-      </View>
+      <Text style={styles.dailyTitle}>DAILY ROUND · SIGNED BY YOUR WALLET</Text>
 
       <Text style={styles.question}>
         {horizon === '24h' ? `$${prompt.symbol} in 24 hours?` : `$${prompt.symbol} in 5 minutes?`}
@@ -214,12 +191,8 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
       </View>
       <Text style={styles.caption}>
         {blocked
-          ? horizon === '24h'
-            ? "You've made today's call. Try a Lightning call."
-            : 'No Lightning calls left today.'
-          : horizon === '24h'
-            ? 'Hold to set confidence, release to call. Your wallet signs it on-chain.'
-            : 'Hold to set confidence, release to call. No wallet step.'}
+          ? "You've made today's call. Play a Quick round below."
+          : 'Hold to set confidence, release to call. Your wallet signs it on-chain. The start price is the CoinGecko price 60 s after your call, so nobody can call a move they already saw.'}
       </Text>
       <Pressable testID="how-scoring" onPress={() => setRules(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
         <Text style={styles.link}>How scoring works</Text>
@@ -252,6 +225,8 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
       {message ? <Text style={message.tone === 'danger' ? styles.danger : styles.muted}>{message.text}</Text> : null}
 
       {active ? <ActiveCall key={active.id} initial={active} symbol={prompt.symbol} token={token!} /> : null}
+
+      <QuickRounds />
     </ScrollView>
   )
 }
@@ -295,7 +270,7 @@ export function ActiveCall({ initial, symbol, token }: { initial: CallView; symb
         <ResultBlock c={c} symbol={symbol} oppName={oppName} />
       ) : (
         <Text style={styles.muted}>
-          ${symbol} at {formatPrice(c.p0)} ·{' '}
+          ${symbol} at {c.p0 ? formatPrice(c.p0) : 'the CoinGecko price 60 s after your call'} ·{' '}
           {c.settleAt > now ? `settles in ${formatCountdown(c.settleAt - now)}` : 'settling now…'}
           {c.onTime ? ' · on time +25%' : ''}
         </Text>
@@ -323,7 +298,7 @@ export function ActiveCall({ initial, symbol, token }: { initial: CallView; symb
 }
 
 function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppName: string | null }) {
-  const move = c.p1 !== null ? ((c.p1 - c.p0) / c.p0) * 100 : null
+  const move = c.p1 !== null && c.p0 ? ((c.p1 - c.p0) / c.p0) * 100 : null
   const exp = c.expDelta ?? 0
   const headline =
     c.result === 'WIN' ? '✅ You called it' : c.result === 'LOSS' ? '❌ Not this time' : '➖ Push: no real move'
@@ -338,7 +313,7 @@ function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppN
         </Text>
       </View>
       <Text style={styles.text}>
-        ${symbol} {formatPrice(c.p0)} → {c.p1 !== null ? formatPrice(c.p1) : '–'} ({formatPct(move, 2)})
+        ${symbol} {c.p0 ? formatPrice(c.p0) : '–'} → {c.p1 !== null ? formatPrice(c.p1) : '–'} ({formatPct(move, 2)})
       </Text>
       {oppName && c.opponent && c.result !== 'PUSH' ? (
         <Text style={styles.muted}>
@@ -387,39 +362,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ToggleButton({
-  active,
-  title,
-  sub,
-  onPress,
-}: {
-  active: boolean
-  title: string
-  sub: string
-  onPress: () => void
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={[styles.toggleButton, active && { backgroundColor: theme.card, borderColor: theme.accent }]}
-    >
-      <Text style={[styles.toggleText, active && { color: theme.text }]} numberOfLines={1}>
-        {title}
-      </Text>
-      <Text style={[styles.toggleSub, active && { color: theme.accent }]} numberOfLines={1}>
-        {sub}
-      </Text>
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   screen: { padding: 16, gap: 14, backgroundColor: theme.bg, flexGrow: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: theme.bg },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { color: theme.accent, fontSize: 34, fontWeight: '900' },
+  brand: { color: theme.accent, fontSize: 40, fontFamily: theme.comic, letterSpacing: 1.5 },
+  dailyTitle: { color: theme.gold, fontSize: 20, fontFamily: theme.comic, letterSpacing: 1, textAlign: 'center' },
   card: {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,

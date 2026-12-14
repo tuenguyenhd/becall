@@ -29,9 +29,10 @@ const STYLE_LINE: Record<string, string> = {
 
 const SYSTEM = `You are the AI Trader in BeCall's Trading Duel, a 5-minute game with virtual USDC (no real money).
 You trade against one human. Highest return at the end wins. Spot only, market orders, 0.1% fee per fill.
-Rules you cannot change: every order fills at the CoinGecko price about 30 s after you send it; a bought
+Rules you cannot change: every order fills at the CoinGecko price about 60 s after you send it; a bought
 amount can be sold only 60 s after it filled; no orders in the last 60 s; one pending order per coin.
-Decide one action now by calling the decide tool. HOLD when there is no edge.`
+Sitting in cash all game scores 0% and rarely wins: take a position in the first minute, then manage it
+(add to winners, cut losers, protect a lead near the end). Decide one action now by calling the decide tool.`
 
 const TOOL: Anthropic.Tool = {
   name: 'decide',

@@ -11,6 +11,8 @@ export const MIN_TRADES_1H = 30
 export const MIN_AGE_HOURS = 24
 export const MAX_TOP10_PCT = 60
 export const MIN_GT_SCORE = 40
+/** Trending and Random only offer coins this busy, so their CoinGecko price keeps moving in a 5-minute duel. */
+export const LIVELY_TRADES_1H = 120
 const CHECK_TTL = 600
 
 export interface CoinFacts {
@@ -119,7 +121,7 @@ export function checkCoin(env: Env, address: string): Promise<CoinCheck> {
 
 /** Eligible trending coins (B2.2 core). Cached 10 minutes. */
 export function trendingCoins(env: Env): Promise<CoinCheck[]> {
-  return cg.remember(env, 'coin-lists:trending:v1', CHECK_TTL, async () => {
+  return cg.remember(env, 'coin-lists:trending:v2', CHECK_TTL, async () => {
     const tr = await cg.trendingPools(env)
     const addrs: string[] = []
     for (const p of tr.data) {
@@ -129,7 +131,7 @@ export function trendingCoins(env: Env): Promise<CoinCheck[]> {
     const out: CoinCheck[] = []
     for (const a of addrs.slice(0, 16)) {
       const c = await checkCoin(env, a).catch(() => null)
-      if (c?.playable) out.push(c)
+      if (c?.playable && (c.trades1h ?? 0) >= LIVELY_TRADES_1H) out.push(c)
       if (out.length >= 10) break
     }
     return out

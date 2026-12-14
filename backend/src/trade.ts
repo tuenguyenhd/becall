@@ -704,9 +704,10 @@ export async function status(env: Env, wallet: string) {
 
 const SENTENCE: Record<string, (sym: string, pct: string) => string> = {
   opening: (s) => `Opened with half its cash in ${s}`,
-  momentum_up: (s, p) => `Bought ${s}: up ${p} since the bell`,
-  falling_cut_loss: (s, p) => `Sold ${s}: down ${p} from its fill`,
-  take_profit: (s, p) => `Sold ${s}: up ${p} from its fill`,
+  // The number is measured at the fill (60 s after the decision), so it is shown signed, never as "up"/"down".
+  momentum_up: (s, p) => `Chased ${s} rising${p ? ` · filled ${p} vs the bell` : ''}`,
+  falling_cut_loss: (s, p) => `Cut ${s} as it fell${p ? ` · sold ${p} vs its buy` : ''}`,
+  take_profit: (s, p) => `Took profit on ${s}${p ? ` · sold ${p} vs its buy` : ''}`,
   rebalance: (s) => `Rebalanced into ${s}`,
   behind_take_risk: (s) => `Behind, so it went bigger on ${s}`,
   ahead_protect_lead: (s) => `Ahead, so it took risk off ${s}`,
@@ -729,8 +730,9 @@ export async function result(env: Env, id: string, wallet: string) {
       const filledBefore = mine.filter((x) => x.status === 'filled' && x.fillSlot! < (o.fillSlot ?? Infinity))
       const avg = buildBook(filledBefore, o.fillSlot ?? now).avgCost[o.address]
       let pct = ''
-      if (o.fillPrice && o.side === 'BUY' && starts[o.address]) pct = `${(((o.fillPrice - starts[o.address]!) / starts[o.address]!) * 100).toFixed(2)}%`
-      if (o.fillPrice && o.side === 'SELL' && avg) pct = `${(Math.abs(o.fillPrice / avg - 1) * 100).toFixed(2)}%`
+      const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(2)}%`
+      if (o.fillPrice && o.side === 'BUY' && starts[o.address]) pct = signed(o.fillPrice / starts[o.address]! - 1)
+      if (o.fillPrice && o.side === 'SELL' && avg) pct = signed(o.fillPrice / avg - 1)
       const say = o.reasonCode && SENTENCE[o.reasonCode] ? SENTENCE[o.reasonCode](sym.get(o.address) ?? '?', pct) : null
       return {
         id: o.id,
