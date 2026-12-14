@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Attribution } from '@/components/attribution'
 import { sideColor, sideLabel, theme } from '@/constants/theme'
 import { listCalls } from '@/features/call/call-api'
 import { useSession } from '@/features/session/session-provider'
@@ -13,7 +14,7 @@ import { formatError } from '@/utils/format-error'
 /** EXP needed for a level: level = floor(sqrt(exp / 100)) + 1, so level L starts at (L-1)^2 x 100. */
 export const levelStart = (level: number) => (level - 1) ** 2 * 100
 
-export function ProfileScreen() {
+export function ProfileScreen({ onHelp }: { onHelp?: () => void }) {
   const { token, profile, signOut } = useSession()
   const queryClient = useQueryClient()
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
@@ -81,6 +82,7 @@ export function ProfileScreen() {
 
       <View style={styles.card}>
         <Text style={styles.title}>History</Text>
+        <Attribution />
         {calls.isError && !calls.data ? (
           <Text style={{ color: theme.danger }}>{formatError(calls.error)}</Text>
         ) : calls.data && !calls.data.calls.length ? (
@@ -128,6 +130,12 @@ export function ProfileScreen() {
       </View>
 
       <PrivacySettings />
+
+      {onHelp ? (
+        <Pressable testID="me-how-to-play" onPress={onHelp} style={{ alignSelf: 'center', padding: 12 }}>
+          <Text style={styles.link}>How to play</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable onPress={() => void signOut()} style={{ alignSelf: 'center', padding: 12 }}>
         <Text style={styles.muted}>Sign out {ellipsify(p.wallet)}</Text>
@@ -188,4 +196,5 @@ const styles = StyleSheet.create({
   text: { color: theme.text, fontSize: 15 },
   muted: { color: theme.muted, fontSize: 13 },
   sub: { color: theme.muted, fontSize: 11, marginTop: 2 },
+  link: { color: theme.up, fontSize: 16, fontWeight: '700' },
 })

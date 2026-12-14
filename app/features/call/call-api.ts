@@ -53,7 +53,7 @@ export interface CallView {
   settleAt: number
   onTime: boolean
   memo: string
-  record: 'signed_by_you' | 'signed_offchain' | 'anchored_by_becall' | 'anchoring' | 'none'
+  record: 'signed_by_you' | 'signed_offchain' | 'anchored_by_becall' | 'anchoring' | 'not_anchored' | 'none'
   txSignature: string | null
   memoVerified: boolean
   explorerUrl: string | null

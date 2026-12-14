@@ -19,6 +19,10 @@ describe('scoreDuel', () => {
     expect(s.winner).toBe('a')
     expect(s.a.expDelta).toBe(Math.round(100 * 2 * 1 * 0.2 + 20 * 0.2)) // 44
   })
+  it('no opponent bonus once the same pair has played 3 times today', () => {
+    const s = scoreDuel(d, 101, true)
+    expect(s.a.expDelta).toBe(40)
+  })
   it('under 0.05% is a draw with no EXP', () => {
     const s = scoreDuel(d, 100.02)
     expect(s.winner).toBe('draw')

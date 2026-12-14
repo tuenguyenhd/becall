@@ -289,9 +289,9 @@ export async function advance(env: Env, id: string, waitUntil: (p: Promise<unkno
         )
       }
     } else if (t > d.pick_deadline) {
-      // Someone did not pick: the picker wins (bonus only, nobody loses EXP); nobody picked: void.
+      // Someone did not pick: the picker wins but gets no EXP (a no-show must not be farmable); nobody picked: void.
       const winner = d.side_a ? 'a' : d.side_b && d.wallet_b ? 'b' : 'void'
-      const bonus = 10
+      const bonus = 0
       await env.DB.prepare(
         'UPDATE live_duels SET winner = ?, exp_a = ?, exp_b = ? WHERE id = ? AND winner IS NULL AND started_at IS NULL',
       )
@@ -339,24 +339,41 @@ async function recordCalls(env: Env, d: DuelRow) {
 }
 
 /** Pure duel scoring: each pick scored as a 3-minute call; the duel bonus only for right-vs-wrong. */
-export function scoreDuel(d: Pick<DuelRow, 'side_a' | 'conf_a' | 'side_b' | 'conf_b' | 'p0' | 'wallet_b'>, p1: number) {
+/** After this many settled duels between the same two players in a UTC day, no opponent bonus (stops two-wallet farming). */
+export const SAME_PAIR_BONUS_PER_DAY = 3
+
+export function scoreDuel(
+  d: Pick<DuelRow, 'side_a' | 'conf_a' | 'side_b' | 'conf_b' | 'p0' | 'wallet_b'>,
+  p1: number,
+  pairCapped = false,
+) {
   const move = (p1 - d.p0!) / d.p0!
   const right = (s: Side | null) => (s === 'UP' ? move > 0 : move < 0)
   const aWins = right(d.side_a) && !right(d.side_b)
   const bWins = right(d.side_b) && !right(d.side_a)
   // wallet_b is null when the opponent is Gecko Bot: beating it pays the smaller bot bonus.
-  const aBeat = aWins ? (d.wallet_b ? 'player' : 'bot') : null
+  const aBeat = aWins && !pairCapped ? (d.wallet_b ? 'player' : 'bot') : null
   const score = (side: Side, conf: number, beat: 'player' | 'bot' | null) =>
     computeOutcome({ side, confidence: conf, horizon: '3m', onTime: false, beat, p0: d.p0!, p1, sameSide: 0, all: 0 })
   const a = score(d.side_a!, d.conf_a!, aBeat)
-  const b = score(d.side_b!, d.conf_b!, bWins ? 'player' : null)
+  const b = score(d.side_b!, d.conf_b!, bWins && !pairCapped ? 'player' : null)
   const winner: 'a' | 'b' | 'draw' = a.result === 'PUSH' ? 'draw' : aWins ? 'a' : bWins ? 'b' : 'draw'
   return { winner, a, b }
 }
 
 async function settleDuel(env: Env, d: DuelRow) {
   const { price: p1 } = await cg.tokenPrice(env, d.token_address, true)
-  const s = scoreDuel(d, p1)
+  let pairCapped = false
+  if (d.wallet_b) {
+    const r = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM live_duels WHERE winner IN ('a', 'b', 'draw') AND created_at >= ? AND id != ?
+         AND ((wallet_a = ? AND wallet_b = ?) OR (wallet_a = ? AND wallet_b = ?))`,
+    )
+      .bind(Date.parse(utcDay()) / 1000, d.id, d.wallet_a, d.wallet_b, d.wallet_b, d.wallet_a)
+      .first<{ n: number }>()
+    pairCapped = (r?.n ?? 0) >= SAME_PAIR_BONUS_PER_DAY
+  }
+  const s = scoreDuel(d, p1, pairCapped)
   const done = await env.DB.prepare(
     'UPDATE live_duels SET p1 = ?, winner = ?, exp_a = ?, exp_b = ? WHERE id = ? AND winner IS NULL',
   )
@@ -394,8 +411,10 @@ export async function duelCron(env: Env) {
 
 export async function status(env: Env, wallet: string, waitUntil: (p: Promise<unknown>) => void = () => undefined) {
   const t = nowSec()
-  const lobby = await env.DB.prepare("SELECT COUNT(*) AS n FROM duel_queue WHERE status = 'waiting' AND ready_at > ?")
-    .bind(t - 300)
+  const lobby = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM duel_queue WHERE status = 'waiting' AND ready_at > ? AND wallet != ?",
+  )
+    .bind(t - 300, wallet)
     .first<{ n: number }>()
   const q = await env.DB.prepare('SELECT * FROM duel_queue WHERE wallet = ?')
     .bind(wallet)
@@ -418,7 +437,7 @@ export async function status(env: Env, wallet: string, waitUntil: (p: Promise<un
   }
   if (!d) {
     if (q?.status === 'waiting' && q.ready_at > t - 300)
-      return { ...base, state: 'waiting' as const, waitingFor: t - q.ready_at, botOffer: t - q.ready_at >= BOT_OFFER_AFTER }
+      return { ...base, state: 'waiting' as const, waitingFor: t - q.ready_at, botOffer: (lobby?.n ?? 0) === 0 || t - q.ready_at >= BOT_OFFER_AFTER }
     return { ...base, state: 'idle' as const }
   }
   return { ...base, ...(await duelView(env, d, wallet)) }

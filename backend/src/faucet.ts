@@ -19,6 +19,7 @@ import { devnetRpcUrl, Env, utcDay } from './env'
 
 export const TOP_UP_LAMPORTS = 5_000_000n // 0.005 SOL: ~1,000 memo transactions at 5,000 lamports each
 export const TOP_UP_BELOW = 1_000_000n // 0.001 SOL
+export const FAUCET_PER_DAY = 200
 
 /** FAUCET_SECRET_KEY: 64-byte keypair as a JSON array (solana-keygen format) or base58. */
 export async function faucetSigner(env: Env) {
@@ -39,6 +40,9 @@ export async function topUp(env: Env, wallet: string): Promise<TopUp> {
     const { value: balance } = await rpc.getBalance(address(wallet)).send()
     if (balance >= TOP_UP_BELOW) return { status: 'skipped', reason: 'enough balance' }
     const day = utcDay()
+    // Overall daily cap, so throwaway wallets cannot drain the faucet.
+    const today = await env.DB.prepare('SELECT COUNT(*) AS n FROM faucet_log WHERE day = ?').bind(day).first<{ n: number }>()
+    if ((today?.n ?? 0) >= FAUCET_PER_DAY) return { status: 'skipped', reason: 'daily faucet limit reached' }
     const claimed = await env.DB.prepare('INSERT OR IGNORE INTO faucet_log (wallet, day) VALUES (?, ?)')
       .bind(wallet, day)
       .run()

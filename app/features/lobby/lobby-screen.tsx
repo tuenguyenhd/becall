@@ -18,16 +18,20 @@ import { useConnections } from '@/features/social/friends-screen'
 import { api } from '@/utils/api'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatCountdown } from '@/utils/format'
+import { scheduleDailyMoment } from '@/utils/notifications'
+import { Missions } from './missions'
 
 export const LIGHTNING_PER_DAY = 5
+const DUELS_PER_DAY = 10
+const GECKO_PER_DAY = 10
 
 export type LobbyTarget = { tab: 'play'; horizon: Horizon } | { tab: 'duel' } | { tab: 'friends' } | { tab: 'board' }
 
 /** The game lobby: every mode on one screen, each tile showing what is live for the player right now. */
-export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
+export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHelp: () => void }) {
   const { token, profile } = useSession()
   const now = useNow()
-  const nowSec = Math.floor(now / 1000)
+  const nowSec = now // useNow() already returns seconds
   const today = useQuery({ queryKey: ['today'], queryFn: getToday, refetchInterval: 30_000, retry: 3 })
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
   const live = useQuery({
@@ -51,6 +55,13 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
     refetchInterval: 60_000,
   })
   const social = useConnections()
+  // The app opens on the lobby, so schedule today's reminder here as well as on the Calls tab.
+  const todayPrompt = today.data?.prompt
+  React.useEffect(() => {
+    if (todayPrompt)
+      void scheduleDailyMoment(todayPrompt.id, todayPrompt.pushAt, todayPrompt.symbol).catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayPrompt?.id])
 
   if (!profile) return null
   const p = profile
@@ -143,12 +154,44 @@ export function LobbyScreen({ go }: { go: (t: LobbyTarget) => void }) {
             ? d!.state === 'waiting'
               ? 'Looking for an opponent…'
               : `Your duel on $${d!.duel?.symbol ?? ''} is on`
-            : `${d?.playersReady ?? 0} ready now · ${d?.duelsLeft ?? 10} duels left today`}
+            : `${d?.playersReady ? `${d.playersReady} waiting · ` : 'Gecko Bot is always ready · '}${d?.duelsLeft ?? 10} duels left today`}
         </Text>
         <View style={styles.heroButton}>
           <Text style={styles.heroButtonText}>{duelLive ? 'Back to duel' : 'Play now'}</Text>
         </View>
       </Pressable>
+
+      {/* Missions: one per mode */}
+      <Missions
+        now={now}
+        onHelp={onHelp}
+        missions={[
+          {
+            id: 'daily',
+            title: 'Make the Daily Call',
+            done: !!daily,
+            onPress: () => tap({ tab: 'play', horizon: '24h' }),
+          },
+          {
+            id: 'lightning',
+            title: 'Make a Lightning call',
+            done: lightningLeft < LIGHTNING_PER_DAY,
+            onPress: () => tap({ tab: 'play', horizon: '5m' }),
+          },
+          {
+            id: 'duel',
+            title: 'Play a Quick Duel',
+            done: !!d && d.duelsLeft < DUELS_PER_DAY,
+            onPress: () => tap({ tab: 'duel' }),
+          },
+          {
+            id: 'gecko',
+            title: 'Ask Gecko about a token',
+            done: !!gecko.data && gecko.data.questionsLeft < GECKO_PER_DAY,
+            onPress: () => router.push('/gecko'),
+          },
+        ]}
+      />
 
       {/* Modes */}
       <View style={styles.grid}>

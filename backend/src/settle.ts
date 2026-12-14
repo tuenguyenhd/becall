@@ -24,7 +24,7 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
  *  win:  round(100 x confidence x clamp(0.5 / share, 0.6, 3.0)) x 1.25 if on time x type multiplier
  *        + duel bonus when an opponent was on the other side: 50 for a player, 20 for Gecko Bot (x type multiplier).
  *          Gecko Bot picks by its own rule, so when it agrees with you there is no bonus.
- *  loss: -40 x confidence x type multiplier
+ *  loss: -40 x confidence² x type multiplier (-40 / -160 / -360): 3x only pays if you are right more often than not
  *  push: 0
  */
 export function computeOutcome(a: {
@@ -43,7 +43,7 @@ export function computeOutcome(a: {
   if (!Number.isFinite(move) || Math.abs(move) < PUSH_THRESHOLD) return { result: 'PUSH', expDelta: 0, share, move }
   const right = a.side === 'UP' ? move > 0 : move < 0
   const mult = MULTIPLIER[a.horizon]
-  if (!right) return { result: 'LOSS', expDelta: -Math.round(40 * a.confidence * mult), share, move }
+  if (!right) return { result: 'LOSS', expDelta: -Math.round(40 * a.confidence * a.confidence * mult), share, move }
   let exp = Math.round(100 * a.confidence * clamp(0.5 / share, 0.6, 3.0))
   if (a.onTime) exp *= ON_TIME_BONUS
   exp *= mult

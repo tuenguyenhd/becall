@@ -23,9 +23,9 @@ describe('computeOutcome', () => {
   it('on-time bonus and duel bonus on a daily win', () => {
     expect(computeOutcome({ ...base, onTime: true, beat: 'player', p1: 101 }).expDelta).toBe(125 + 50)
   })
-  it('loss is -40 x confidence x multiplier', () => {
-    expect(computeOutcome({ ...base, confidence: 3, p1: 99 }).expDelta).toBe(-120)
-    expect(computeOutcome({ ...base, confidence: 3, horizon: '5m', p1: 99 }).expDelta).toBe(-24)
+  it('loss is -40 x confidence² x multiplier', () => {
+    expect(computeOutcome({ ...base, confidence: 3, p1: 99 }).expDelta).toBe(-360)
+    expect(computeOutcome({ ...base, confidence: 3, horizon: '5m', p1: 99 }).expDelta).toBe(-72)
   })
   it('lightning win: multiplier 0.2 applies to the duel bonus too', () => {
     // 100 x 2 x 1.0 x 0.2 = 40, + 50 x 0.2 = 10
@@ -35,5 +35,10 @@ describe('computeOutcome', () => {
     expect(computeOutcome({ ...base, beat: 'bot', p1: 101 }).expDelta).toBe(100 + 20)
     expect(computeOutcome({ ...base, horizon: '5m', beat: 'bot', p1: 101 }).expDelta).toBe(20 + 4)
     expect(computeOutcome({ ...base, horizon: '5m', beat: null, p1: 101 }).expDelta).toBe(20)
+  })
+  it('losses grow with confidence squared, so 3x needs a better than even record', () => {
+    expect(computeOutcome({ ...base, confidence: 1, p1: 99 }).expDelta).toBe(-40)
+    expect(computeOutcome({ ...base, confidence: 2, p1: 99 }).expDelta).toBe(-160)
+    expect(computeOutcome({ ...base, confidence: 3, p1: 99 }).expDelta).toBe(-360)
   })
 })

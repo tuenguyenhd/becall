@@ -96,7 +96,7 @@ export function DuelScreen() {
           </Pressable>
           <Text style={styles.muted}>
             {s
-              ? `${s.playersReady} ${s.playersReady === 1 ? 'player' : 'players'} ready now · ${s.duelsLeft} duels left today`
+              ? `${s.playersReady ? `${s.playersReady} waiting now` : 'Nobody waiting: Gecko Bot can play you'} · ${s.duelsLeft} duels left today`
               : ' '}
           </Text>
           <View style={styles.how}>
@@ -310,6 +310,7 @@ function DuelPanel({
       <Text style={styles.muted}>
         {formatPrice(d.p0 ?? 0)} → {p ? formatPrice(p) : '–'} ({formatPct(move, 2)})
       </Text>
+      <Attribution />
       {state === 'settled' ? (
         <>
           <View style={styles.between}>

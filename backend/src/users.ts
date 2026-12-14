@@ -1,4 +1,4 @@
-import { Env, nowSec } from './env'
+import { Env, nowSec, utcDay } from './env'
 
 export const levelOf = (exp: number) => Math.floor(Math.sqrt(Math.max(0, exp) / 100)) + 1
 
@@ -14,6 +14,7 @@ export async function getProfile(env: Env, wallet: string) {
     skr_holder: number
     exp: number
     streak: number
+    last_call_day: string | null
     win_streak: number
     warmup_done: number
   }>()
@@ -38,7 +39,8 @@ export async function getProfile(env: Env, wallet: string) {
     skrHolder: u.skr_holder === 1,
     exp: u.exp,
     level: levelOf(u.exp),
-    streak: u.streak,
+    // A missed day breaks the streak even before the next call resets it.
+    streak: u.last_call_day && u.last_call_day >= utcDay(Date.now() - 86_400_000) ? u.streak : 0,
     winStreak: u.win_streak,
     warmupDone: u.warmup_done === 1,
     record: {

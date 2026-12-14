@@ -14,6 +14,7 @@ import type { Horizon } from '@/features/call/call-api'
 import { ConnectScreen } from '@/features/session/connect-screen'
 import { useSession } from '@/features/session/session-provider'
 import { WarmupScreen } from '@/features/warmup/warmup-screen'
+import { IntroScreen } from '@/features/onboarding/intro-screen'
 
 type Tab = 'home' | 'play' | 'duel' | 'friends' | 'board' | 'me'
 // Board opens from the lobby; it is not in the bar.
@@ -25,6 +26,7 @@ const TABS: { id: Tab; label: string; icon: React.ComponentProps<typeof Material
   { id: 'me', label: 'Me', icon: 'account-circle' },
 ]
 const WARMUP_SKIPPED = 'becall.warmup-skipped'
+const INTRO_SEEN = 'becall.intro-seen'
 
 export default function Index() {
   const { profile, loading } = useSession()
@@ -45,14 +47,21 @@ export default function Index() {
   }, [tab])
   const unread = useConnections().data?.unreadTotal ?? 0
   const [warmupSkipped, setWarmupSkipped] = useState<boolean | null>(null)
+  const [introSeen, setIntroSeen] = useState<boolean | null>(null)
   useEffect(() => {
     void SecureStore.getItemAsync(WARMUP_SKIPPED).then((v) => setWarmupSkipped(v === '1'))
+    void SecureStore.getItemAsync(INTRO_SEEN).then((v) => setIntroSeen(v === '1'))
   }, [])
+  const closeIntro = () => {
+    setIntroSeen(true)
+    void SecureStore.setItemAsync(INTRO_SEEN, '1')
+  }
 
   const body = () => {
-    if (loading || (profile && warmupSkipped === null))
+    if (loading || (profile && (warmupSkipped === null || introSeen === null)))
       return <ActivityIndicator style={{ flex: 1 }} color={theme.accent} />
     if (!profile) return <ConnectScreen />
+    if (!introSeen) return <IntroScreen onDone={closeIntro} />
     if (!profile.warmupDone && !warmupSkipped)
       return (
         <WarmupScreen
@@ -66,7 +75,7 @@ export default function Index() {
       <>
         <View style={{ flex: 1 }}>
           {tab === 'home' ? (
-            <LobbyScreen go={go} />
+            <LobbyScreen go={go} onHelp={() => setIntroSeen(false)} />
           ) : tab === 'play' ? (
             <HomeScreen start={start} />
           ) : tab === 'duel' ? (
@@ -76,7 +85,7 @@ export default function Index() {
           ) : tab === 'board' ? (
             <LeaderboardScreen />
           ) : (
-            <ProfileScreen />
+            <ProfileScreen onHelp={() => setIntroSeen(false)} />
           )}
         </View>
         <View style={styles.tabBar}>

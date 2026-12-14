@@ -342,7 +342,9 @@ export async function describeCall(env: Env, call: CallRow) {
       : call.tx_signature
         ? 'anchored_by_becall'
         : call.committed
-          ? 'anchoring'
+          ? nowSec() - call.called_at < 180
+            ? 'anchoring'
+            : 'not_anchored'
           : 'none'
   return {
     id: call.id,

@@ -8,6 +8,7 @@ import { Attribution } from '@/components/attribution'
 import { CrowdBar } from '@/components/crowd-bar'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { HoldButton } from '@/components/hold-button'
+import { InfoSheet } from '@/components/info-sheet'
 import { PriceChart } from '@/components/price-chart'
 import { sideColor, sideLabel, theme } from '@/constants/theme'
 import { CallView, getCall, getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
@@ -58,6 +59,7 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   const [message, setMessage] = useState<{ text: string; tone: 'muted' | 'danger' } | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pickedHorizon, setPickedHorizon] = useState(false)
+  const [rules, setRules] = useState(false)
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
   const todays = (calls.data?.calls ?? []).filter((c) => c.promptId === promptId)
@@ -217,6 +219,34 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
             ? 'Hold to set confidence, release to call. Your wallet signs it on-chain.'
             : 'Hold to set confidence, release to call. No wallet step.'}
       </Text>
+      <Pressable testID="how-scoring" onPress={() => setRules(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
+        <Text style={styles.link}>How scoring works</Text>
+      </Pressable>
+      <InfoSheet
+        visible={rules}
+        onClose={() => setRules(false)}
+        title="How scoring works"
+        lines={[
+          [
+            'Hold = confidence',
+            'Release fast for 1x. Keep holding for 2x, then 3x. Confidence multiplies both win and loss.',
+          ],
+          [
+            'Right',
+            'About +100 EXP × confidence on the Daily Call. Up to 3× when most players picked the other side, down to 0.6× when you follow the crowd.',
+          ],
+          [
+            'Wrong',
+            '−40 at 1x, −160 at 2x, −360 at 3x. So 3x only pays if you are right more often than not. A move under 0.05% is a push: no EXP either way.',
+          ],
+          ['Shorter games', 'Big Move pays 0.4×, Lightning and duels 0.2× of the daily amounts.'],
+          [
+            'Opponent bonus',
+            'Right while your opponent was wrong: +50 for a player, +20 for Gecko Bot (same multipliers).',
+          ],
+          ['On time', 'Daily Call within 2 minutes of the notification: +25%.'],
+        ]}
+      />
       {message ? <Text style={message.tone === 'danger' ? styles.danger : styles.muted}>{message.text}</Text> : null}
 
       {active ? <ActiveCall key={active.id} initial={active} symbol={prompt.symbol} token={token!} /> : null}
@@ -274,9 +304,13 @@ export function ActiveCall({ initial, symbol, token }: { initial: CallView; symb
           <Text style={[styles.text, { flex: 1 }]}>
             {opp
               ? opp.bot
-                ? `vs ${oppName} (bot) · ${sideLabel(opp.side)}${opp.side === c.side ? ' (same as you)' : ''}`
+                ? opp.side === c.side
+                  ? `${oppName} also picked ${sideLabel(opp.side)}: no bonus this time`
+                  : `vs ${oppName} (bot) · ${sideLabel(opp.side)}`
                 : `vs ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''} · ${sideLabel(opp.side)}`
-              : 'Finding an opponent…'}
+              : c.horizon === '5m'
+                ? 'Finding an opponent…'
+                : 'Waiting for a player on the other side. Gecko Bot joins after 10 minutes.'}
           </Text>
         </View>
       ) : null}
@@ -306,7 +340,7 @@ function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppN
       {oppName && c.opponent && c.result !== 'PUSH' ? (
         <Text style={styles.muted}>
           {c.opponent.side === c.side
-            ? `${oppName} picked ${sideLabel(c.side)} too: no duel bonus`
+            ? `${oppName} also picked ${sideLabel(c.side)}: no bonus`
             : c.result === 'WIN'
               ? `You beat ${oppName} (+${c.opponent.bot ? 'bot' : 'duel'} bonus)`
               : `${oppName} wins this one`}
@@ -328,7 +362,9 @@ function RecordLine({ c }: { c: CallView }) {
           ? 'Recorded on devnet'
           : c.record === 'anchoring'
             ? 'Recording on devnet…'
-            : null
+            : c.record === 'not_anchored'
+              ? 'Not recorded on-chain (devnet busy). Your result still counts.'
+              : null
   if (!label) return null
   return c.explorerUrl ? (
     <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(c.explorerUrl!)}>
