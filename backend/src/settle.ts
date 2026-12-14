@@ -1,5 +1,5 @@
 // Settlement: price at call time + horizon decides each call; EXP, streaks and duel bonus follow.
-import { CallRow, crowdShare, PREPARE_TTL } from './calls'
+import { botSideOf, CallRow, crowdShare, PREPARE_TTL } from './calls'
 import * as cg from './coingecko'
 import { Env, nowSec } from './env'
 import type { Horizon } from './memo'
@@ -7,6 +7,8 @@ import type { Horizon } from './memo'
 export const PUSH_THRESHOLD = 0.0005 // moves under 0.05% are a push
 export const MULTIPLIER: Record<Horizon | '3m', number> = { '24h': 1, '4h': 0.6, '1h': 0.4, '5m': 0.2, '3m': 0.2 }
 export const DUEL_BONUS = 50
+/** Beating Gecko Bot is worth less than beating a person: it follows one published rule and is always there. */
+export const BOT_BONUS = 20
 export const ON_TIME_BONUS = 1.25
 /** If no price can be read this long after settle_at, the call is voided as a push. */
 export const VOID_AFTER = 3600
@@ -20,7 +22,8 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 /**
  * Pure scoring, exactly as plan section 6:
  *  win:  round(100 x confidence x clamp(0.5 / share, 0.6, 3.0)) x 1.25 if on time x type multiplier
- *        + duel bonus (50 x type multiplier) when matched, since the opponent is on the other side
+ *        + duel bonus when an opponent was on the other side: 50 for a player, 20 for Gecko Bot (x type multiplier).
+ *          Gecko Bot picks by its own rule, so when it agrees with you there is no bonus.
  *  loss: -40 x confidence x type multiplier
  *  push: 0
  */
@@ -29,7 +32,7 @@ export function computeOutcome(a: {
   confidence: number
   horizon: Horizon | '3m'
   onTime: boolean
-  matched: boolean
+  beat: 'player' | 'bot' | null
   p0: number
   p1: number
   sameSide: number
@@ -44,7 +47,7 @@ export function computeOutcome(a: {
   let exp = Math.round(100 * a.confidence * clamp(0.5 / share, 0.6, 3.0))
   if (a.onTime) exp *= ON_TIME_BONUS
   exp *= mult
-  if (a.matched) exp += DUEL_BONUS * mult
+  if (a.beat) exp += (a.beat === 'player' ? DUEL_BONUS : BOT_BONUS) * mult
   return { result: 'WIN', expDelta: Math.round(exp), share, move }
 }
 
@@ -72,7 +75,7 @@ async function settleOne(env: Env, c: DueCall, p1: number | null) {
     confidence: c.confidence,
     horizon: c.horizon,
     onTime: c.on_time === 1,
-    matched: !!c.opponent_call_id || c.opponent_is_bot === 1,
+    beat: c.opponent_call_id ? 'player' : c.opponent_is_bot === 1 && botSideOf(c) !== c.side ? 'bot' : null,
     p0: c.p0,
     p1,
     sameSide: crowd?.same ?? 0,

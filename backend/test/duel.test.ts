@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { duelList, scoreDuel } from '../src/duel'
 
 describe('scoreDuel', () => {
-  const d = { p0: 100, side_a: 'UP' as const, conf_a: 2, side_b: 'DOWN' as const, conf_b: 1 }
+  const d = { p0: 100, side_a: 'UP' as const, conf_a: 2, side_b: 'DOWN' as const, conf_b: 1, wallet_b: 'B' as string | null }
   it('right vs wrong: winner gets call EXP x0.2 plus the duel bonus x0.2', () => {
     const s = scoreDuel(d, 101)
     expect(s.winner).toBe('a')
@@ -13,6 +13,11 @@ describe('scoreDuel', () => {
     const s = scoreDuel({ ...d, side_b: 'UP' }, 101)
     expect(s.winner).toBe('draw')
     expect(s.a.expDelta).toBe(40)
+  })
+  it('beating Gecko Bot pays the bot bonus, not the player bonus', () => {
+    const s = scoreDuel({ ...d, wallet_b: null }, 101)
+    expect(s.winner).toBe('a')
+    expect(s.a.expDelta).toBe(Math.round(100 * 2 * 1 * 0.2 + 20 * 0.2)) // 44
   })
   it('under 0.05% is a draw with no EXP', () => {
     const s = scoreDuel(d, 100.02)

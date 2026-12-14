@@ -104,7 +104,7 @@ export function DuelScreen() {
             {[
               ['1', 'Tap Ready. You are matched with a player; Gecko Bot steps in after a minute.'],
               ['2', 'You both pick Up or Down within 10 seconds. Picks stay hidden until both lock.'],
-              ['3', 'Three minutes later the price decides. Winner takes the EXP.'],
+              ['3', 'Three minutes later the price decides. Beating a player pays more than beating Gecko Bot.'],
             ].map(([n, t]) => (
               <View key={n} style={styles.howRow}>
                 <Text style={styles.howNum}>{n}</Text>
@@ -332,6 +332,9 @@ function DuelPanel({
               {d.expDelta ?? 0} EXP
             </Text>
           </View>
+          {d.opponent.bot && d.outcome === 'win' ? (
+            <Text style={styles.muted}>Bot win: smaller bonus than beating a player.</Text>
+          ) : null}
           {!d.opponent.bot ? <ConnectButton wallet={d.opponent.wallet} /> : null}
           <View style={styles.buttons}>
             <Pressable testID="duel-again" onPress={onAgain} style={[styles.primary, { flex: 1 }]}>

@@ -306,7 +306,7 @@ export async function advance(env: Env, id: string, waitUntil: (p: Promise<unkno
   return getDuel(env, id)
 }
 
-/** Each human pick is also stored as a 3-minute call, so history, records and the weekly board include duels. */
+/** Each player's pick is also stored as a 3-minute call, so history, records and the weekly board include duels. */
 async function recordCalls(env: Env, d: DuelRow) {
   const memo = `becall:v1|duel=${d.id.slice(0, 8)}`
   const ids = { a: crypto.randomUUID(), b: crypto.randomUUID() }
@@ -339,15 +339,17 @@ async function recordCalls(env: Env, d: DuelRow) {
 }
 
 /** Pure duel scoring: each pick scored as a 3-minute call; the duel bonus only for right-vs-wrong. */
-export function scoreDuel(d: Pick<DuelRow, 'side_a' | 'conf_a' | 'side_b' | 'conf_b' | 'p0'>, p1: number) {
+export function scoreDuel(d: Pick<DuelRow, 'side_a' | 'conf_a' | 'side_b' | 'conf_b' | 'p0' | 'wallet_b'>, p1: number) {
   const move = (p1 - d.p0!) / d.p0!
   const right = (s: Side | null) => (s === 'UP' ? move > 0 : move < 0)
   const aWins = right(d.side_a) && !right(d.side_b)
   const bWins = right(d.side_b) && !right(d.side_a)
-  const score = (side: Side, conf: number, matched: boolean) =>
-    computeOutcome({ side, confidence: conf, horizon: '3m', onTime: false, matched, p0: d.p0!, p1, sameSide: 0, all: 0 })
-  const a = score(d.side_a!, d.conf_a!, aWins)
-  const b = score(d.side_b!, d.conf_b!, bWins)
+  // wallet_b is null when the opponent is Gecko Bot: beating it pays the smaller bot bonus.
+  const aBeat = aWins ? (d.wallet_b ? 'player' : 'bot') : null
+  const score = (side: Side, conf: number, beat: 'player' | 'bot' | null) =>
+    computeOutcome({ side, confidence: conf, horizon: '3m', onTime: false, beat, p0: d.p0!, p1, sameSide: 0, all: 0 })
+  const a = score(d.side_a!, d.conf_a!, aBeat)
+  const b = score(d.side_b!, d.conf_b!, bWins ? 'player' : null)
   const winner: 'a' | 'b' | 'draw' = a.result === 'PUSH' ? 'draw' : aWins ? 'a' : bWins ? 'b' : 'draw'
   return { winner, a, b }
 }

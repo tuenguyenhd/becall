@@ -1,4 +1,5 @@
 // Calls: prepare (stamp p0, build memo), commit (verify signature or anchor), crowd split, matching.
+import { botPick } from './duel'
 import { getAddressEncoder, address } from '@solana/kit'
 import { verifyMessageSignature } from '@solana/wallet-standard-util'
 import * as cg from './coingecko'
@@ -42,6 +43,7 @@ export interface CallRow {
   committed: number
   opponent_call_id: string | null
   opponent_is_bot: number
+  bot_side: Side | null
   p1: number | null
   result: string | null
   exp_delta: number | null
@@ -248,18 +250,40 @@ export async function matchCall(env: Env, callId: string) {
       return
     }
   }
-  if (call.horizon === '5m') await env.DB.prepare('UPDATE calls SET opponent_is_bot = 1 WHERE id = ?').bind(call.id).run()
+  if (call.horizon === '5m') await giveBot(env, [call])
+}
+
+/** Rows written before Gecko Bot picked for itself have no bot_side: it took the other side then. */
+export const botSideOf = (c: Pick<CallRow, 'side' | 'bot_side'>): Side => c.bot_side ?? (c.side === 'UP' ? 'DOWN' : 'UP')
+
+/** Gecko Bot joins these calls with its own pick (the published rule), once per token. */
+async function giveBot(env: Env, calls: Pick<CallRow, 'id' | 'prompt_id'>[]) {
+  const picks = new Map<string, Side>()
+  for (const c of calls) {
+    let side = picks.get(c.prompt_id)
+    if (!side) {
+      const p = await env.DB.prepare('SELECT token_address FROM prompts WHERE id = ?')
+        .bind(c.prompt_id)
+        .first<{ token_address: string }>()
+      side = p ? await botPick(env, { address: p.token_address }) : 'UP'
+      picks.set(c.prompt_id, side)
+    }
+    await env.DB.prepare('UPDATE calls SET opponent_is_bot = 1, bot_side = ? WHERE id = ? AND opponent_is_bot = 0 AND opponent_call_id IS NULL')
+      .bind(side, c.id)
+      .run()
+  }
 }
 
 /** Cron: daily and Big move calls still unmatched after 10 minutes get the Gecko Bot. Pending memo checks are retried. */
 export async function botFillAndRecheck(env: Env) {
-  await env.DB.prepare(
-    `UPDATE calls SET opponent_is_bot = 1
+  const { results: waiting } = await env.DB.prepare(
+    `SELECT id, prompt_id FROM calls
      WHERE committed = 1 AND horizon IN ('24h', '1h') AND opponent_call_id IS NULL AND opponent_is_bot = 0
-       AND settled_at IS NULL AND called_at < ?`,
+       AND settled_at IS NULL AND called_at < ? LIMIT 50`,
   )
     .bind(nowSec() - BOT_FILL_DAILY_AFTER)
-    .run()
+    .all<{ id: string; prompt_id: string }>()
+  await giveBot(env, waiting)
   const { results } = await env.DB.prepare(
     `SELECT * FROM calls WHERE committed = 1 AND horizon = '24h' AND tx_signature IS NOT NULL
        AND memo_verified = 0 AND called_at > ? LIMIT 10`,
@@ -293,7 +317,7 @@ export async function describeCall(env: Env, call: CallRow) {
     : await env.DB.prepare('SELECT symbol FROM prompts WHERE id = ?').bind(call.prompt_id).first<{ symbol: string }>()
   let opponent: unknown = null
   if (call.opponent_is_bot) {
-    opponent = { bot: true, name: 'Gecko Bot', side: call.side === 'UP' ? 'DOWN' : 'UP' }
+    opponent = { bot: true, name: 'Gecko Bot', side: botSideOf(call), rule: 'follows the last 15-minute move' }
   } else if (call.opponent_call_id) {
     const o = await env.DB.prepare(
       `SELECT c.side, u.wallet, u.handle, u.exp, u.verified_seeker, u.show_level FROM calls c JOIN users u ON u.wallet = c.wallet WHERE c.id = ?`,

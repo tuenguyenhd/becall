@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeOutcome } from '../src/settle'
 
-const base = { side: 'UP' as const, confidence: 1, horizon: '24h' as const, onTime: false, matched: false, p0: 100, sameSide: 0, all: 0 }
+const base = { side: 'UP' as const, confidence: 1, horizon: '24h' as const, onTime: false, beat: null as 'player' | 'bot' | null, p0: 100, sameSide: 0, all: 0 }
 
 describe('computeOutcome', () => {
   it('push under 0.05%', () => {
@@ -21,7 +21,7 @@ describe('computeOutcome', () => {
     expect(computeOutcome({ ...base, p1: 101, sameSide: 20, all: 20 }).expDelta).toBe(60)
   })
   it('on-time bonus and duel bonus on a daily win', () => {
-    expect(computeOutcome({ ...base, onTime: true, matched: true, p1: 101 }).expDelta).toBe(125 + 50)
+    expect(computeOutcome({ ...base, onTime: true, beat: 'player', p1: 101 }).expDelta).toBe(125 + 50)
   })
   it('loss is -40 x confidence x multiplier', () => {
     expect(computeOutcome({ ...base, confidence: 3, p1: 99 }).expDelta).toBe(-120)
@@ -29,6 +29,11 @@ describe('computeOutcome', () => {
   })
   it('lightning win: multiplier 0.2 applies to the duel bonus too', () => {
     // 100 x 2 x 1.0 x 0.2 = 40, + 50 x 0.2 = 10
-    expect(computeOutcome({ ...base, side: 'DOWN', confidence: 2, horizon: '5m', matched: true, p1: 99 }).expDelta).toBe(50)
+    expect(computeOutcome({ ...base, side: 'DOWN', confidence: 2, horizon: '5m', beat: 'player', p1: 99 }).expDelta).toBe(50)
+  })
+  it('beating Gecko Bot pays the smaller bot bonus; agreeing with it pays none', () => {
+    expect(computeOutcome({ ...base, beat: 'bot', p1: 101 }).expDelta).toBe(100 + 20)
+    expect(computeOutcome({ ...base, horizon: '5m', beat: 'bot', p1: 101 }).expDelta).toBe(20 + 4)
+    expect(computeOutcome({ ...base, horizon: '5m', beat: null, p1: 101 }).expDelta).toBe(20)
   })
 })

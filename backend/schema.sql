@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS calls (
   memo TEXT NOT NULL, tx_signature TEXT, msg_signature TEXT,
   memo_verified INTEGER NOT NULL DEFAULT 0,
   committed INTEGER NOT NULL DEFAULT 0,
-  opponent_call_id TEXT, opponent_is_bot INTEGER NOT NULL DEFAULT 0,
+  opponent_call_id TEXT, opponent_is_bot INTEGER NOT NULL DEFAULT 0, bot_side TEXT,
   p1 REAL, result TEXT,
   exp_delta INTEGER, crowd_share REAL, settled_at INTEGER
 );

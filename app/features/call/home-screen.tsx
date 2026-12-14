@@ -274,7 +274,7 @@ export function ActiveCall({ initial, symbol, token }: { initial: CallView; symb
           <Text style={[styles.text, { flex: 1 }]}>
             {opp
               ? opp.bot
-                ? `vs ${oppName} (bot) · ${sideLabel(opp.side)}`
+                ? `vs ${oppName} (bot) · ${sideLabel(opp.side)}${opp.side === c.side ? ' (same as you)' : ''}`
                 : `vs ${oppName} · Lv ${opp.level}${opp.verifiedSeeker ? ' ✓' : ''} · ${sideLabel(opp.side)}`
               : 'Finding an opponent…'}
           </Text>
@@ -303,9 +303,13 @@ function ResultBlock({ c, symbol, oppName }: { c: CallView; symbol: string; oppN
       <Text style={styles.text}>
         ${symbol} {formatPrice(c.p0)} → {c.p1 !== null ? formatPrice(c.p1) : '–'} ({formatPct(move, 2)})
       </Text>
-      {oppName && c.result !== 'PUSH' ? (
+      {oppName && c.opponent && c.result !== 'PUSH' ? (
         <Text style={styles.muted}>
-          {c.result === 'WIN' ? `You beat ${oppName} (+duel bonus)` : `${oppName} wins this one`}
+          {c.opponent.side === c.side
+            ? `${oppName} picked ${sideLabel(c.side)} too: no duel bonus`
+            : c.result === 'WIN'
+              ? `You beat ${oppName} (+${c.opponent.bot ? 'bot' : 'duel'} bonus)`
+              : `${oppName} wins this one`}
         </Text>
       ) : null}
     </View>
