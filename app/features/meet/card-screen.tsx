@@ -111,7 +111,7 @@ export function CardScreen() {
               return (
                 <Pressable key={i.id} disabled={i.locked} onPress={() => void pickBadge(i)} style={[styles.tile, on && styles.itemOn, i.locked && styles.itemLocked]}>
                   <Text style={styles.tileEmoji}>{i.emoji}</Text>
-                  <Text style={styles.tileText} numberOfLines={1}>
+                  <Text style={styles.tileText} numberOfLines={2}>
                     {i.text}
                   </Text>
                   <Price item={i} on={on} />
@@ -150,5 +150,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '31%', backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 14, padding: 10, alignItems: 'center', gap: 4 },
   tileEmoji: { fontSize: 28 },
-  tileText: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  tileText: { color: theme.text, fontSize: 12, fontWeight: '700', textAlign: 'center' },
 })
