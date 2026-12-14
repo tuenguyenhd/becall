@@ -48,19 +48,28 @@ export interface Snapshot {
   valid: boolean
 }
 
-/** B1.2: is a freshly fetched price usable? `prev` is the previous valid price of the asset. */
+/**
+ * B1.2: is a freshly fetched price usable? `prev` is the previous valid price of the asset and
+ * `prevRaw` the price read one slot earlier, valid or not. A jump past the outlier limit is rejected
+ * as a one-tick glitch, unless the previous reading already agreed with it: a move that holds for two
+ * readings in a row is real (without this, one genuine jump would leave a coin invalid for good).
+ */
 export function isValidSnapshot(a: {
   slot: number
   fetchedAt: number
   price: number | null
   prev: number | null
+  prevRaw?: number | null
   liquidity: number | null
 }): boolean {
   if (a.price === null || !(a.price > 0) || !Number.isFinite(a.price)) return false
   if (a.fetchedAt < a.slot || a.fetchedAt - a.slot > FETCH_WINDOW) return false
   if (a.prev && a.prev > 0) {
     const limit = (a.liquidity ?? 0) >= DEEP_LIQUIDITY ? OUTLIER_DEEP : OUTLIER_THIN
-    if (Math.abs(a.price / a.prev - 1) > limit) return false
+    if (Math.abs(a.price / a.prev - 1) > limit) {
+      const confirmed = !!a.prevRaw && a.prevRaw > 0 && Math.abs(a.price / a.prevRaw - 1) <= limit
+      if (!confirmed) return false
+    }
   }
   return true
 }
