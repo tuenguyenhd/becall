@@ -116,5 +116,15 @@ CREATE TABLE IF NOT EXISTS user_settings (
 );
 CREATE TABLE IF NOT EXISTS duel_invites (
   id TEXT PRIMARY KEY, from_wallet TEXT NOT NULL, to_wallet TEXT NOT NULL, token_pref TEXT NOT NULL,
-  status TEXT NOT NULL, created_at INTEGER NOT NULL  -- pending, accepted, declined, expired, cancelled
+  status TEXT NOT NULL, created_at INTEGER NOT NULL,  -- pending, accepted, declined, expired, cancelled
+  kind TEXT NOT NULL DEFAULT 'duel'                   -- duel (price) or punch (mini-game)
 );
+CREATE TABLE IF NOT EXISTS punch_matches (
+  id TEXT PRIMARY KEY, wallet_a TEXT NOT NULL, wallet_b TEXT NOT NULL, seed INTEGER NOT NULL,
+  start_at INTEGER NOT NULL,                          -- ms: the bell
+  landed_a INTEGER NOT NULL DEFAULT 0, blocked_a INTEGER NOT NULL DEFAULT 0, taken_a INTEGER NOT NULL DEFAULT 0, final_a INTEGER NOT NULL DEFAULT 0,
+  landed_b INTEGER NOT NULL DEFAULT 0, blocked_b INTEGER NOT NULL DEFAULT 0, taken_b INTEGER NOT NULL DEFAULT 0, final_b INTEGER NOT NULL DEFAULT 0,
+  winner TEXT, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS punch_a ON punch_matches (wallet_a, created_at);
+CREATE INDEX IF NOT EXISTS punch_b ON punch_matches (wallet_b, created_at);

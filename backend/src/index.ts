@@ -21,6 +21,8 @@ import * as duel from './duel'
 import * as gecko from './gecko'
 import * as social from './social'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
+import { ICON_PNG_BASE64 } from './icon'
+import * as punch from './punch'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
@@ -39,6 +41,10 @@ app.onError((err, c) => {
 })
 
 app.get('/', (c) => c.text('BeCall API'))
+app.get('/icon.png', () => {
+  const bytes = Uint8Array.from(atob(ICON_PNG_BASE64), (ch) => ch.charCodeAt(0))
+  return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
+})
 
 // The wallet identity URI is this Worker's https URL. TODO(M6): serve the BeCall icon here.
 app.get('/favicon.ico', (c) => c.body(null, 204))
@@ -320,6 +326,15 @@ app.post('/v1/connections/:id/text', async (c) => {
 })
 app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/connections/:id/punch', (c) =>
+  socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'punch')),
+)
+app.get('/v1/punch/current', (c) => socialRoute(c, () => punch.punchCurrent(c.env, c.get('wallet'))))
+app.get('/v1/punch/:id', (c) => socialRoute(c, () => punch.punchView(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/punch/:id/progress', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => punch.punchProgress(c.env, c.get('wallet'), c.req.param('id'), b))
+})
 app.post('/v1/connections/:id/disconnect', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), false)))
 app.post('/v1/connections/:id/block', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), true)))
 app.post('/v1/messages/:id/report', async (c) => {

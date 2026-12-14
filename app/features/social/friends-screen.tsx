@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
+import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
+import { faceFor } from '@/features/duel/fight'
+import { punchChallenge } from '@/features/punch/punch-api'
 import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
 import { ellipsify } from '@/utils/ellipsify'
@@ -33,12 +36,30 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
     if (!token) return
     try {
       setError(null)
-      await answerInvite(token, id, accept)
+      const r = await answerInvite(token, id, accept)
       void qc.invalidateQueries({ queryKey: ['connections'] })
-      if (accept) {
+      if (accept && r.punch) {
+        void qc.invalidateQueries({ queryKey: ['punch'] })
+        const inv = invites.find((i) => i.id === id)
+        const conn = list.find((c) => c.player.wallet === inv?.from.wallet)
+        router.push(conn ? `/punch?conn=${conn.id}` : '/punch')
+      } else if (accept) {
         void qc.invalidateQueries({ queryKey: ['duel'] })
         onDuel()
       }
+    } catch (e) {
+      setError(formatError(e))
+    }
+  }
+
+  async function fight(connectionId: string) {
+    if (!token) return
+    try {
+      setError(null)
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+      await punchChallenge(token, connectionId)
+      void qc.invalidateQueries({ queryKey: ['punch'] })
+      router.push(`/punch?conn=${connectionId}`)
     } catch (e) {
       setError(formatError(e))
     }
@@ -54,11 +75,17 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
       <Text style={styles.title}>Friends</Text>
       {invites.map((i) => (
         <View key={i.id} style={[styles.card, { borderColor: theme.accent }]}>
-          <Text style={styles.name}>⚔️ {playerName(i.from)} challenges you</Text>
-          <Text style={styles.muted}>Quick Duel · 3 minutes · Up or Down</Text>
+          <Text style={styles.name}>
+            {i.kind === 'punch'
+              ? `🥊 ${playerName(i.from)} wants to fight you`
+              : `⚔️ ${playerName(i.from)} challenges you`}
+          </Text>
+          <Text style={styles.muted}>
+            {i.kind === 'punch' ? 'Punch-off · 30 seconds · block and punch' : 'Quick Duel · 3 minutes · Up or Down'}
+          </Text>
           <View style={styles.row}>
             <Pressable testID="invite-accept" onPress={() => answer(i.id, true)} style={[styles.primary, { flex: 1 }]}>
-              <Text style={styles.primaryText}>Accept</Text>
+              <Text style={styles.primaryText}>{i.kind === 'punch' ? 'FIGHT 🥊' : 'Accept'}</Text>
             </Pressable>
             <Pressable onPress={() => answer(i.id, false)} style={[styles.secondary, { flex: 1 }]}>
               <Text style={styles.secondaryText}>Not now</Text>
@@ -79,18 +106,21 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
           </Pressable>
         </View>
       ) : (
-        <View style={[styles.card, { paddingVertical: 4 }]}>
-          {list.map((c) => (
-            <Row key={c.id} c={c} />
-          ))}
-        </View>
+        <>
+          <Text style={styles.muted}>Tap a face to challenge them to a punch-off 🥊</Text>
+          <View style={[styles.card, { paddingVertical: 4 }]}>
+            {list.map((c) => (
+              <Row key={c.id} c={c} onFight={() => fight(c.id)} />
+            ))}
+          </View>
+        </>
       )}
       <Text style={styles.footnote}>BeCall will never ask for your seed phrase or for SOL.</Text>
     </ScrollView>
   )
 }
 
-function Row({ c }: { c: Connection }) {
+function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
   const last = c.lastMessage
   const preview = last
     ? `${last.mine ? 'You: ' : ''}${last.kind === 'preset' ? phraseText(last.body) : last.body}`
@@ -101,6 +131,17 @@ function Row({ c }: { c: Connection }) {
       onPress={() => router.push(`/chat/${c.id}`)}
       style={styles.item}
     >
+      <Pressable
+        testID={`fight-${c.player.wallet.slice(0, 4)}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Challenge ${playerName(c.player)} to a punch-off`}
+        onPress={onFight}
+        hitSlop={6}
+        style={styles.faceBtn}
+      >
+        <Text style={{ fontSize: 30 }}>{faceFor(c.player.wallet)}</Text>
+        <Text style={styles.faceTag}>🥊</Text>
+      </Pressable>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.name}>
           {playerName(c.player)}
@@ -134,7 +175,18 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
-  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
+  faceBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: theme.hot,
+    backgroundColor: theme.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  faceTag: { position: 'absolute', right: -6, bottom: -6, fontSize: 18 },
   name: { color: theme.text, fontSize: 17, fontWeight: '800' },
   muted: { color: theme.muted, fontSize: 14, fontWeight: '400' },
   row: { flexDirection: 'row', gap: 10 },

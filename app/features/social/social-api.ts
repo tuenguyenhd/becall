@@ -19,6 +19,7 @@ export interface Invite {
   id: string
   from: Player
   at: number
+  kind: 'duel' | 'punch'
 }
 export interface ChatMessage {
   id: string
@@ -97,7 +98,7 @@ export const reportMessage = (token: string, id: string, reason: string) =>
 export const clearChat = (token: string, id: string) =>
   api<Conversation>(`/v1/connections/${id}/clear`, { token, body: {} })
 export const answerInvite = (token: string, id: string, accept: boolean) =>
-  api<unknown>(`/v1/invites/${id}`, { token, body: { accept } })
+  api<{ ok: true; punch?: string }>(`/v1/invites/${id}`, { token, body: { accept } })
 export const getSettings = (token: string) => api<Settings>('/v1/settings', { token })
 export const saveSettings = (token: string, s: Partial<Settings> & { agreeRules?: boolean }) =>
   api<Settings>('/v1/settings', { token, body: s })

@@ -142,11 +142,13 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
             <Image source={{ uri: today.data.prompt.imageUrl }} style={styles.dailyFirstIcon} />
           ) : null}
           <View style={{ flex: 1 }}>
-            <Text style={styles.dailyFirstKicker}>TODAY&apos;S CALL · 24 H</Text>
-            <Text style={styles.dailyFirstTitle}>${today.data.prompt.symbol}: up or down?</Text>
+            <Text style={styles.dailyFirstKicker} numberOfLines={1}>
+              TODAY&apos;S CALL
+            </Text>
+            <Text style={styles.dailyFirstTitle}>${today.data.prompt.symbol}: pump or dump?</Text>
           </View>
           <View style={styles.dailyFirstButton}>
-            <Text style={styles.dailyFirstButtonText}>Call it</Text>
+            <Text style={styles.dailyFirstButtonText}>Ape in</Text>
           </View>
         </Pressable>
       ) : null}
@@ -156,30 +158,30 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
         <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor="#2a3d0c" />
-              <Stop offset="0.55" stopColor="#14202a" />
-              <Stop offset="1" stopColor="#0f2a3a" />
+              <Stop offset="0" stopColor="#4a0f2a" />
+              <Stop offset="0.55" stopColor="#1f0c1c" />
+              <Stop offset="1" stopColor="#2a1208" />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#g)" />
         </Svg>
         <View style={styles.heroTop}>
-          <Text style={styles.heroKicker}>PVP · 3 MIN · UP OR DOWN</Text>
+          <Text style={styles.heroKicker}>1V1 · 3 MIN · PUMP OR DUMP</Text>
           {duelLive ? <Badge text={d!.state === 'waiting' ? 'SEARCHING' : 'LIVE'} color={theme.danger} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <MaterialCommunityIcons name="sword-cross" size={32} color={theme.accent} />
-          <Text style={styles.heroTitle}>Quick Duel</Text>
+          <Text style={{ fontSize: 30 }}>🥊</Text>
+          <Text style={styles.heroTitle}>THE PIT</Text>
         </View>
         <Text style={styles.heroSub}>
           {duelLive
             ? d!.state === 'waiting'
-              ? 'Looking for an opponent…'
-              : `Your duel on $${d!.duel?.symbol ?? ''} is on`
-            : `${d?.playersReady ? `${d.playersReady} waiting · ` : 'Gecko Bot is always ready · '}${d?.duelsLeft ?? 10} duels left today`}
+              ? 'Looking for a victim…'
+              : `Fight on $${d!.duel?.symbol ?? ''} is live`
+            : `${d?.playersReady ? `${d.playersReady} waiting · ` : 'Gecko Bot wants smoke · '}${d?.duelsLeft ?? 10} fights left today`}
         </Text>
         <View style={styles.heroButton}>
-          <Text style={styles.heroButtonText}>{duelLive ? 'Back to duel' : 'Play now'}</Text>
+          <Text style={styles.heroButtonText}>{duelLive ? 'Back in the ring' : 'FIGHT 🥊'}</Text>
         </View>
       </Pressable>
 
@@ -422,21 +424,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     padding: 20,
     gap: 6,
-    borderWidth: 1,
-    borderColor: '#3b5a12',
+    borderWidth: 2,
+    borderColor: theme.hot,
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroKicker: { color: theme.accent, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
-  heroTitle: { color: theme.text, fontSize: 34, fontWeight: '900' },
+  heroKicker: { color: theme.gold, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
+  heroTitle: { color: theme.text, fontSize: 36, fontWeight: '900', fontStyle: 'italic', letterSpacing: 1 },
   heroSub: { color: '#c9d1de', fontSize: 15 },
   heroButton: {
     marginTop: 10,
-    backgroundColor: theme.accent,
+    backgroundColor: theme.hot,
     borderRadius: 16,
+    borderWidth: 3,
+    borderColor: '#000',
     paddingVertical: 14,
     alignItems: 'center',
   },
-  heroButtonText: { color: theme.bg, fontSize: 19, fontWeight: '900' },
+  heroButtonText: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: {
     width: '48%',

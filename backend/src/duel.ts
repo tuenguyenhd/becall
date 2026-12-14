@@ -14,6 +14,11 @@ export const DUEL_SECONDS = 180
 export const BOT_OFFER_AFTER = 60
 export const DUELS_PER_DAY = 10
 export const DUEL_LIST_MIN_LIQUIDITY = 1_000_000 // spec said $5M; on 13 Dec only 4 tokens cleared it
+/**
+ * Tokens that trade less than this a day can sit on one price for a whole 3-minute duel: on 14 Dec ORCA,
+ * VIRTUAL and YZY duels all ended at exactly their opening price. Dropped when enough busier tokens exist.
+ */
+export const DUEL_LIST_MIN_VOLUME = 3_000_000
 const WSOL = 'So11111111111111111111111111111111111111112'
 const SOL_IMAGE = 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png'
 /** Liquid-staking SOL, gold, stablecoins the generic rule misses, tokenized treasuries: they track something else. */
@@ -70,7 +75,7 @@ interface CoinListEntry {
   platforms?: Record<string, string | null>
 }
 interface MultiTokens {
-  data: { attributes: { address: string; total_reserve_in_usd: string | null } }[]
+  data: { attributes: { address: string; total_reserve_in_usd: string | null; volume_usd?: { h24: string | null } } }[]
 }
 
 /** Pure: ranked coins with a Solana mint and at least $5M liquidity, stables excluded, wSOL named SOL. */
@@ -79,7 +84,14 @@ export function duelList(
   mints: Map<string, string>,
   liquidity: Map<string, number>,
   max = 20,
+  volume?: Map<string, number>,
 ): DuelToken[] {
+  if (volume) {
+    const busy = duelList(markets, mints, liquidity, max).filter(
+      (t) => t.address === WSOL || (volume.get(t.address) ?? 0) >= DUEL_LIST_MIN_VOLUME,
+    )
+    if (busy.length >= 6) return busy
+  }
   // SOL is always first; liquid-staking copies of SOL, gold and treasury tokens are left out.
   const out: DuelToken[] = [{ address: WSOL, symbol: 'SOL', imageUrl: SOL_IMAGE }]
   const seen = new Set<string>([WSOL])
@@ -97,7 +109,7 @@ export function duelList(
 }
 
 export function getDuelList(env: Env) {
-  return cg.remember(env, 'duel-list:v4', 24 * 3600, async () => {
+  return cg.remember(env, 'duel-list:v5', 24 * 3600, async () => {
     const markets = await cg.coreGet<Market[]>(
       env,
       '/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=150&page=1',
@@ -108,11 +120,15 @@ export function getDuelList(env: Env) {
     for (const c of list) if (want.has(c.id) && c.platforms?.solana) mints.set(c.id, c.platforms.solana)
     const addresses = [...mints.values()]
     const liquidity = new Map<string, number>()
+    const volume = new Map<string, number>()
     for (let i = 0; i < addresses.length; i += 30) {
       const r = await cg.cached<MultiTokens>(env, `/networks/solana/tokens/multi/${addresses.slice(i, i + 30).join(',')}`, 3600)
-      for (const t of r.data) liquidity.set(t.attributes.address, cg.num(t.attributes.total_reserve_in_usd) ?? 0)
+      for (const t of r.data) {
+        liquidity.set(t.attributes.address, cg.num(t.attributes.total_reserve_in_usd) ?? 0)
+        volume.set(t.attributes.address, cg.num(t.attributes.volume_usd?.h24 ?? null) ?? 0)
+      }
     }
-    const out = duelList(markets, mints, liquidity)
+    const out = duelList(markets, mints, liquidity, 20, volume)
     if (out.length < 5) throw new Error(`duel list too short (${out.length})`) // do not cache a bad list
     return out
   })

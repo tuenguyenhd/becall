@@ -49,8 +49,7 @@ export function useMakeCall() {
       }
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    if (view.symbol)
-      void scheduleSettled(view.id, view.settleAt, view.symbol, view.horizon).catch(() => undefined)
+    if (view.symbol) void scheduleSettled(view.id, view.settleAt, view.symbol, view.horizon).catch(() => undefined)
     await queryClient.invalidateQueries({ queryKey: ['calls'] })
     await queryClient.invalidateQueries({ queryKey: ['me'] })
     return view

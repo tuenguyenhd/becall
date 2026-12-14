@@ -9,6 +9,8 @@ export const theme = {
   down: '#ff9f43', // amber
   accent: '#c3f53c',
   danger: '#ff6b6b',
+  hot: '#ff3d7f', // opponent / degen pink
+  gold: '#ffd23f', // fight HUD trim and hit words
   radius: 18,
 }
 export const sideColor = (side: 'UP' | 'DOWN') => (side === 'UP' ? theme.up : theme.down)
