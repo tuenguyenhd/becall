@@ -16,7 +16,7 @@ export interface Round {
   tStart: number
   tEnd: number
   entriesCloseAt: number
-  status: 'open' | 'live' | 'settled' | 'void'
+  status: 'open' | 'locked' | 'live' | 'settled' | 'void'
   p0: number | null
   p1: number | null
   outcome: 'UP' | 'DOWN' | 'PUSH' | null

@@ -311,7 +311,15 @@ const v2Route = async (c: { json: (b: unknown, s?: number) => Response }, f: () 
   }
 }
 app.get('/v1/coins/lists', (c) => v2Route(c, async () => ({ ...(await coins.coinListsView(c.env)), attribution: ATTRIBUTION })))
-app.get('/v1/coins/check/:address', (c) => v2Route(c, () => coins.checkCoin(c.env, c.req.param('address'))))
+app.get('/v1/coins/check/:address', (c) =>
+  v2Route(c, async () => {
+    const a = c.req.param('address')
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) throw new coins.CoinError(400, 'That is not a Solana token address.')
+    return coins.checkCoin(c.env, a).catch(() => {
+      throw new coins.CoinError(404, 'CoinGecko does not know this coin.')
+    })
+  }),
+)
 app.get('/v1/trade/status', (c) => v2Route(c, async () => ({ ...(await trade.status(c.env, c.get('wallet'))), attribution: ATTRIBUTION })))
 app.post('/v1/trade/ready', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { coin?: unknown; verifiedOnly?: unknown }

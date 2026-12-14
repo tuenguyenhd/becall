@@ -278,7 +278,7 @@ export function checkOrder(a: {
   const { book, clock, now } = a
   if (a.side !== 'BUY' && a.side !== 'SELL') return { ok: false, reason: 'Pick Buy or Sell.' }
   if (typeof a.address !== 'string' || !a.assets.includes(a.address)) return { ok: false, reason: 'That coin is not in this match.' }
-  const fraction = Number(a.fraction)
+  const fraction = typeof a.fraction === 'number' ? a.fraction : NaN
   if (!(FRACTIONS as readonly number[]).includes(fraction)) return { ok: false, reason: 'Pick 25%, 50% or all.' }
   if (now < clock.t0) return { ok: false, reason: 'Trading opens at the bell.' }
   if (now >= clock.tEnd - TRADING_CUTOFF) return { ok: false, reason: 'Trading closed for the last minute.' }
@@ -341,6 +341,7 @@ export function sideResult(orders: Order[], finals: Record<string, number>, end:
 /** Winner: higher ROI, then higher realized PnL, then fewer filled orders, else a draw. */
 export function decideTrade(a: SideResult, b: SideResult): 'a' | 'b' | 'draw' {
   if (a.roi !== b.roi) return a.roi > b.roi ? 'a' : 'b'
+  if (Math.abs(a.value - b.value) >= 0.01) return a.value > b.value ? 'a' : 'b'
   if (Math.abs(a.realized - b.realized) > 0.005) return a.realized > b.realized ? 'a' : 'b'
   if (a.filled !== b.filled) return a.filled < b.filled ? 'a' : 'b'
   return 'draw'

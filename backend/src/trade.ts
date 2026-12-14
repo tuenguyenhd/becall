@@ -202,7 +202,10 @@ export async function ready(env: Env, wallet: string, body: { coin?: unknown; ve
   await env.DB.prepare(
     `INSERT INTO trade_queue (wallet, coin, verified, verified_only, status, created_at) VALUES (?, ?, ?, ?, 'waiting', ?)
      ON CONFLICT(wallet) DO UPDATE SET coin = excluded.coin, verified = excluded.verified, verified_only = excluded.verified_only,
-       status = 'waiting', created_at = excluded.created_at`,
+       status = 'waiting',
+       -- Tapping Ready again keeps your place in the queue.
+       created_at = CASE WHEN trade_queue.status = 'waiting' AND trade_queue.created_at > excluded.created_at - 120
+         THEN trade_queue.created_at ELSE excluded.created_at END`,
   )
     .bind(wallet, coin.address, verified, verifiedOnly, t)
     .run()

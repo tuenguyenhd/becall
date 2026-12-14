@@ -86,7 +86,7 @@ async function roundView(env: Env, r: RoundRow, wallet: string, now: number) {
     tStart: r.t_start,
     tEnd: r.t_start + r.length_s,
     entriesCloseAt: r.t_start - ENTRY_LOCK,
-    status: r.status,
+    status: r.status === 'open' && locked ? 'locked' : r.status,
     p0: r.p0,
     p1: r.p1,
     outcome: r.outcome,

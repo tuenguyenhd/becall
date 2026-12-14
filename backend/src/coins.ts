@@ -33,7 +33,7 @@ export interface CoinFacts {
 /** Pure: the first reason a coin is not playable, or null when it passes every check (B2.1). */
 export function refusal(f: CoinFacts, address: string): string | null {
   if (EXCLUDED_ADDRESSES.has(address) && address !== SOL) return 'Not playable: it tracks another asset'
-  if (STABLE_SYMBOL.test(f.symbol) || (NOT_FOR_DUELS.test(f.symbol) && address !== SOL))
+  if (address !== SOL && (STABLE_SYMBOL.test(f.symbol) || NOT_FOR_DUELS.test(f.symbol)))
     return 'Not playable: stablecoins, staked SOL and tokenized assets are excluded'
   if (f.nsfw) return 'Not playable: flagged as NSFW'
   if (f.honeypot) return 'Not playable: flagged as a honeypot'
