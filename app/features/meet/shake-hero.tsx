@@ -9,7 +9,7 @@ export function ShakeHero() {
       <Text style={styles.emoji}>📳</Text>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title}>SHAKE TO MEET</Text>
-        <Text style={styles.line}>Shake your phone, meet a trader shaking too. See their headline, badges and top coins. Both sign to connect.</Text>
+        <Text style={styles.line}>Shake your phone or tap to meet a trader. See their headline, badges and top coins. Both sign to connect.</Text>
       </View>
     </Pressable>
   )

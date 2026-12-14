@@ -119,7 +119,10 @@ export function MeetScreen() {
             <Pressable testID="shake" onPress={doShake} disabled={busy} style={styles.hero}>
               <Text style={styles.big}>📳</Text>
               <Text style={styles.heroTitle}>SHAKE YOUR PHONE</Text>
-              <Text style={styles.heroLine}>or tap here to meet a trader who is shaking too</Text>
+              <Text style={styles.heroLine}>Meet a trader who is shaking right now</Text>
+            </Pressable>
+            <Pressable testID="tap-to-meet" onPress={doShake} disabled={busy} style={styles.primary}>
+              <Text style={styles.primaryText}>🤝 Or tap to meet</Text>
             </Pressable>
             <Text style={styles.label}>THEY WILL SEE YOUR CARD</Text>
             {me.data ? <PlayerCardView card={me.data.card} /> : <ActivityIndicator color={theme.accent} />}
