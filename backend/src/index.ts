@@ -406,6 +406,7 @@ const gameRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
     throw e
   }
 }
+app.get('/public/gimg/:id/:step', (c) => games.questionImage(c.env, c.req.param('id'), Number(c.req.param('step'))))
 app.get('/v1/games', (c) => gameRoute(c, () => games.hub(c.env, c.get('wallet'))))
 app.post('/v1/games', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { kind?: unknown }

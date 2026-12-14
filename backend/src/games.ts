@@ -19,6 +19,7 @@ import {
   QUESTIONS,
   RugCoin,
   scoreAnswer,
+  WIN_EXP,
 } from './games-rules'
 import { STABLE_SYMBOL } from './prompts'
 import { NOT_FOR_DUELS } from './duel'
@@ -33,6 +34,7 @@ export class GameError extends Error {
 }
 
 const CHALLENGE_TTL = 24 * 3600
+const GAMES_PER_HOUR = 30
 const NOT_A_GAME_COIN = /wrapped|bridged|staked|liquid staking|\bwormhole\b|xstock|tokeni[sz]ed|bitcoin|ethereum|\bether\b|gold|treasury|\bfund\b|\bus dollar\b/i
 const NOT_A_GAME_SYMBOL = /btc|eth|usd|eur|xaut|paxg|x$/i
 
@@ -166,7 +168,7 @@ export async function start(env: Env, wallet: string, kind: unknown) {
   const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_plays WHERE wallet = ? AND created_at > ?")
     .bind(wallet, nowSec() - 3600)
     .first<{ n: number }>()
-  if ((open?.n ?? 0) >= 30) throw new GameError(429, 'That is a lot of games. Take a breather.')
+  if ((open?.n ?? 0) >= GAMES_PER_HOUR) throw new GameError(429, 'That is a lot of games. Take a breather.')
   const k = kind as GameKind
   let qs: Question[]
   try {
@@ -178,10 +180,15 @@ export async function start(env: Env, wallet: string, kind: unknown) {
   const setId = crypto.randomUUID()
   const playId = crypto.randomUUID()
   const t = nowSec()
-  await env.DB.batch([
+  // The hourly limit is checked inside the insert, so games started at the same moment cannot pass it.
+  const [ins] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO game_plays (id, set_id, wallet, mode, step, score, correct, answers, status, created_at)
+       SELECT ?, ?, ?, 'solo', 0, 0, 0, '[]', 'playing', ? WHERE (SELECT COUNT(*) FROM game_plays WHERE wallet = ? AND created_at > ?) < ${GAMES_PER_HOUR}`,
+    ).bind(playId, setId, wallet, t, wallet, t - 3600),
     env.DB.prepare('INSERT INTO game_sets (id, kind, questions, created_by, created_at) VALUES (?, ?, ?, ?, ?)').bind(setId, k, JSON.stringify(qs), wallet, t),
-    env.DB.prepare("INSERT INTO game_plays (id, set_id, wallet, mode, step, score, correct, answers, status, created_at) VALUES (?, ?, ?, 'solo', 0, 0, 0, '[]', 'playing', ?)").bind(playId, setId, wallet, t),
   ])
+  if (!ins.meta.changes) throw new GameError(429, 'That is a lot of games. Take a breather.')
   return view(env, wallet, playId)
 }
 
@@ -194,7 +201,10 @@ export async function next(env: Env, wallet: string, id: string) {
   // Only the first ask starts the clock; asking again keeps the original time.
   await env.DB.prepare('UPDATE game_plays SET issued_at = ? WHERE id = ? AND issued_at IS NULL').bind(ms, id).run()
   const issued = p.issued_at ?? ms
-  return { id, step: p.step, of: s.qs.length, question: publicQuestion(s.qs[p.step]), msLeft: Math.max(0, ANSWER_MS - (ms - issued)) }
+  const question = publicQuestion(s.qs[p.step])
+  // The logo is served through BeCall under an opaque path: CoinGecko's file names often spell the coin (QA 15 Dec).
+  if (question.image) question.image = `/public/gimg/${id}/${p.step}`
+  return { id, step: p.step, of: s.qs.length, question, msLeft: Math.max(0, ANSWER_MS - (ms - issued)) }
 }
 
 export async function answer(env: Env, wallet: string, id: string, choice: unknown) {
@@ -223,9 +233,7 @@ export async function answer(env: Env, wallet: string, id: string, choice: unkno
 
 async function finish(env: Env, id: string) {
   const p = (await env.DB.prepare('SELECT * FROM game_plays WHERE id = ?').bind(id).first<PlayRow>())!
-  const earned = await env.DB.prepare('SELECT COALESCE(SUM(exp), 0) AS n FROM game_plays WHERE wallet = ? AND finished_at >= ? AND id != ?')
-    .bind(p.wallet, day(nowSec()), id)
-    .first<{ n: number }>()
+  const today = day(nowSec())
   let won = false
   let rival: PlayRow | null = null
   if (p.reply_to) {
@@ -235,24 +243,30 @@ async function finish(env: Env, id: string) {
       const pair = await env.DB.prepare(
         "SELECT COUNT(*) AS n FROM game_plays WHERE mode = 'reply' AND wallet = ? AND finished_at >= ? AND reply_to IN (SELECT id FROM game_plays WHERE wallet = ?)",
       )
-        .bind(p.wallet, day(nowSec()), rival.wallet)
+        .bind(p.wallet, today, rival.wallet)
         .first<{ n: number }>()
       won = p.score > rival.score && (pair?.n ?? 0) <= PAIR_CHALLENGES_PER_DAY
     }
   }
-  const exp = gameExp(p.correct, won, earned?.n ?? 0)
-  const stmts = [env.DB.prepare('UPDATE game_plays SET exp = ? WHERE id = ?').bind(exp, id)]
-  if (exp) stmts.push(env.DB.prepare('UPDATE users SET exp = exp + ? WHERE wallet = ?').bind(exp, p.wallet))
-  // The challenger wins the bonus when the reply falls short.
+  const raw = gameExp(p.correct, won, 0)
+  // The daily cap is applied inside the write (QA 15 Dec: rounds finished at the same moment each saw
+  // the same "earned today" and together passed the cap). A batch runs as one transaction.
+  const earnedSql = `(SELECT COALESCE(SUM(exp), 0) FROM game_plays WHERE wallet = ? AND finished_at >= ? AND id != ?)`
+  const stmts = [
+    env.DB.prepare(`UPDATE game_plays SET exp = MAX(0, MIN(?, ${GAMES_EXP_PER_DAY} - ${earnedSql})) WHERE id = ? AND exp IS NULL`).bind(
+      raw,
+      p.wallet,
+      today,
+      id,
+      id,
+    ),
+    env.DB.prepare('UPDATE users SET exp = exp + COALESCE((SELECT exp FROM game_plays WHERE id = ?), 0) WHERE wallet = ?').bind(id, p.wallet),
+  ]
+  // The challenger wins the bonus when the reply falls short, also within their cap.
   if (rival && p.score < rival.score) {
-    const rivalEarned = await env.DB.prepare('SELECT COALESCE(SUM(exp), 0) AS n FROM game_plays WHERE wallet = ? AND finished_at >= ?')
-      .bind(rival.wallet, day(nowSec()))
-      .first<{ n: number }>()
-    const bonus = Math.max(0, Math.min(10, GAMES_EXP_PER_DAY - (rivalEarned?.n ?? 0)))
-    if (bonus) {
-      stmts.push(env.DB.prepare('UPDATE game_plays SET exp = COALESCE(exp, 0) + ? WHERE id = ?').bind(bonus, rival.id))
-      stmts.push(env.DB.prepare('UPDATE users SET exp = exp + ? WHERE wallet = ?').bind(bonus, rival.wallet))
-    }
+    const bonusSql = `MAX(0, MIN(${WIN_EXP}, ${GAMES_EXP_PER_DAY} - (SELECT COALESCE(SUM(exp), 0) FROM game_plays WHERE wallet = ? AND finished_at >= ?)))`
+    stmts.push(env.DB.prepare(`UPDATE users SET exp = exp + ${bonusSql} WHERE wallet = ?`).bind(rival.wallet, today, rival.wallet))
+    stmts.push(env.DB.prepare(`UPDATE game_plays SET exp = COALESCE(exp, 0) + ${bonusSql} WHERE id = ?`).bind(rival.wallet, today, rival.id))
   }
   await env.DB.batch(stmts)
 }
@@ -279,13 +293,17 @@ export async function accept(env: Env, wallet: string, challengeId: string) {
   if (!ch || (ch.challenged_at ?? 0) < nowSec() - CHALLENGE_TTL) throw new GameError(404, 'That challenge has expired.')
   const mine = await env.DB.prepare('SELECT id FROM game_plays WHERE reply_to = ? AND wallet = ?').bind(challengeId, wallet).first<{ id: string }>()
   if (mine) return view(env, wallet, mine.id)
-  const playId = crypto.randomUUID()
+  // One reply per player per challenge, even if accept is tapped twice at once (QA 15 Dec).
   await env.DB.prepare(
-    "INSERT INTO game_plays (id, set_id, wallet, mode, step, score, correct, answers, status, created_at, reply_to) VALUES (?, ?, ?, 'reply', 0, 0, 0, '[]', 'playing', ?, ?)",
+    `INSERT INTO game_plays (id, set_id, wallet, mode, step, score, correct, answers, status, created_at, reply_to)
+     SELECT ?, ?, ?, 'reply', 0, 0, 0, '[]', 'playing', ?, ? WHERE NOT EXISTS (SELECT 1 FROM game_plays WHERE reply_to = ? AND wallet = ?)`,
   )
-    .bind(playId, ch.set_id, wallet, nowSec(), challengeId)
+    .bind(crypto.randomUUID(), ch.set_id, wallet, nowSec(), challengeId, challengeId, wallet)
     .run()
-  return view(env, wallet, playId)
+  const reply = await env.DB.prepare('SELECT id FROM game_plays WHERE reply_to = ? AND wallet = ? ORDER BY created_at, id LIMIT 1')
+    .bind(challengeId, wallet)
+    .first<{ id: string }>()
+  return view(env, wallet, reply!.id)
 }
 
 // ---------- views ----------
@@ -375,4 +393,20 @@ export const gamesExpSql = (since: number) =>
 export async function warm(env: Env) {
   await gameCoins(env)
   await rugCoins(env)
+}
+
+/** The current question's picture, only while that question is open. */
+export async function questionImage(env: Env, id: string, step: number): Promise<Response> {
+  const p = await env.DB.prepare('SELECT set_id, step, status, issued_at FROM game_plays WHERE id = ?')
+    .bind(id)
+    .first<{ set_id: string; step: number; status: string; issued_at: number | null }>()
+  if (!p || p.status !== 'playing' || p.step !== step || p.issued_at === null) return new Response('gone', { status: 404 })
+  const s = await getSet(env, p.set_id)
+  const url = s.qs[p.step]?.image
+  if (!url) return new Response('none', { status: 404 })
+  const up = await fetch(url, { cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit)
+  if (!up.ok || !up.body) return new Response('upstream', { status: 502 })
+  return new Response(up.body, {
+    headers: { 'content-type': up.headers.get('content-type') ?? 'image/png', 'cache-control': 'private, max-age=60' },
+  })
 }

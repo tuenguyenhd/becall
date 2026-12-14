@@ -6,6 +6,7 @@ import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PriceChart } from '@/components/price-chart'
+import { AppConfig } from '@/constants/app-config'
 import { theme } from '@/constants/theme'
 import {
   acceptChallenge,
@@ -194,7 +195,13 @@ function QuestionView({
           />
         </View>
         <Text style={styles.prompt}>{q.prompt}</Text>
-        {q.image ? <Image source={{ uri: q.image }} style={styles.logo} contentFit="contain" /> : null}
+        {q.image ? (
+        <Image
+          source={{ uri: q.image.startsWith('/') ? `${AppConfig.apiUrl}${q.image}` : q.image }}
+          style={styles.logo}
+          contentFit="contain"
+        />
+      ) : null}
         {q.chart ? (
           <View style={styles.card}>
             <PriceChart points={q.chart.map((v, i) => [i, v] as [number, number])} height={150} />
