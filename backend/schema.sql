@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS calls (
   committed INTEGER NOT NULL DEFAULT 0,
   opponent_call_id TEXT, opponent_is_bot INTEGER NOT NULL DEFAULT 0, bot_side TEXT,
   p1 REAL, result TEXT,
-  exp_delta INTEGER, crowd_share REAL, settled_at INTEGER
+  exp_delta INTEGER, crowd_share REAL, settled_at INTEGER,
+  start_slot INTEGER                                 -- v2 gap rule: p0 is the snapshot at this slot
 );
 CREATE INDEX IF NOT EXISTS calls_due ON calls (settled_at, settle_at);
 CREATE INDEX IF NOT EXISTS calls_match ON calls (prompt_id, horizon, side, opponent_call_id);

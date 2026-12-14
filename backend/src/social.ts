@@ -1,5 +1,6 @@
 // Connections, quick chat, text chat with consent, reports, blocks and duel challenges (plan 17.8, 17.14).
 // Privacy rule: a one-sided Connect request is never visible to the other player.
+import { startFromInvite, TradeError } from './trade'
 import { startPunch } from './punch'
 import { checkText, PRESETS } from './chat-filter'
 import { DuelError, getDuelList, status as duelStatus } from './duel'
@@ -104,6 +105,12 @@ async function haveMatched(env: Env, x: string, y: string) {
     .bind(x, y, y, x)
     .first()
   if (d) return true
+  const td = await env.DB.prepare(
+    'SELECT 1 FROM trade_duels WHERE (wallet_a = ? AND wallet_b = ?) OR (wallet_a = ? AND wallet_b = ?) LIMIT 1',
+  )
+    .bind(x, y, y, x)
+    .first()
+  if (td) return true
   const c = await env.DB.prepare(
     `SELECT 1 FROM calls a JOIN calls b ON b.id = a.opponent_call_id WHERE a.wallet = ? AND b.wallet = ? LIMIT 1`,
   )
@@ -400,12 +407,12 @@ async function pendingInvites(env: Env, wallet: string) {
   const out = []
   for (const i of results) {
     const p = await env.DB.prepare(PLAYER).bind(i.from_wallet).first<PlayerRow>()
-    out.push({ id: i.id, from: playerView(p, i.from_wallet), at: i.created_at, kind: i.kind })
+    out.push({ id: i.id, from: playerView(p, i.from_wallet), at: i.created_at, kind: i.kind, coin: i.token_pref })
   }
   return out
 }
 
-export async function challenge(env: Env, wallet: string, id: string, kind: 'duel' | 'punch' = 'duel') {
+export async function challenge(env: Env, wallet: string, id: string, kind: 'duel' | 'punch' | 'trade' = 'duel', coin = 'any') {
   const c = await connById(env, id, wallet)
   if (c.status !== 'connected') throw new SocialError(403, 'You are no longer connected.')
   const t = nowSec()
@@ -413,8 +420,8 @@ export async function challenge(env: Env, wallet: string, id: string, kind: 'due
     .bind(wallet, t - INVITE_TTL)
     .first<{ n: number }>()
   if ((open?.n ?? 0) >= 3) throw new SocialError(429, 'You already have 3 open challenges.')
-  await env.DB.prepare("INSERT INTO duel_invites (id, from_wallet, to_wallet, token_pref, status, created_at, kind) VALUES (?, ?, ?, 'any', 'pending', ?, ?)")
-    .bind(crypto.randomUUID(), wallet, other(c, wallet), t, kind)
+  await env.DB.prepare("INSERT INTO duel_invites (id, from_wallet, to_wallet, token_pref, status, created_at, kind) VALUES (?, ?, ?, ?, 'pending', ?, ?)")
+    .bind(crypto.randomUUID(), wallet, other(c, wallet), coin, t, kind)
     .run()
   return { ok: true, expiresIn: INVITE_TTL }
 }
@@ -423,13 +430,21 @@ export async function challenge(env: Env, wallet: string, id: string, kind: 'due
 export async function answerInvite(env: Env, wallet: string, inviteId: string, accept: boolean) {
   const inv = await env.DB.prepare("SELECT * FROM duel_invites WHERE id = ? AND to_wallet = ? AND status = 'pending'")
     .bind(inviteId, wallet)
-    .first<{ id: string; from_wallet: string; created_at: number; kind: string }>()
+    .first<{ id: string; from_wallet: string; created_at: number; kind: string; token_pref: string }>()
   if (!inv || inv.created_at < nowSec() - INVITE_TTL) throw new SocialError(404, 'That challenge has expired.')
   const claimed = await env.DB.prepare("UPDATE duel_invites SET status = ? WHERE id = ? AND status = 'pending'")
     .bind(accept ? 'accepted' : 'declined', inv.id)
     .run()
   if (!claimed.meta.changes || !accept) return { ok: true }
   if (inv.kind === 'punch') return { ok: true, punch: await startPunch(env, inv.from_wallet, wallet) }
+  if (inv.kind === 'trade') {
+    try {
+      return { ok: true, trade: await startFromInvite(env, inv.from_wallet, wallet, inv.token_pref) }
+    } catch (e) {
+      if (e instanceof TradeError) throw new SocialError(409, e.message)
+      throw e
+    }
+  }
   const busy = await env.DB.prepare(
     'SELECT 1 FROM live_duels WHERE winner IS NULL AND (wallet_a IN (?, ?) OR wallet_b IN (?, ?)) LIMIT 1',
   )

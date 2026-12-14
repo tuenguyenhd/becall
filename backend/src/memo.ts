@@ -27,7 +27,8 @@ export function buildMemo(a: {
   horizon: Horizon
   side: Side
   confidence: number
-  p0: number
+  /** null: the start price is set after the gap (plan v2 B1.3), so the memo records 'bell'. */
+  p0: number | null
   t: number
   wallet?: string
 }) {
@@ -37,7 +38,7 @@ export function buildMemo(a: {
     `h=${a.horizon}`,
     `s=${a.side === 'UP' ? 'U' : 'D'}`,
     `c=${a.confidence}`,
-    `px=${formatPrice(a.p0)}`,
+    `px=${a.p0 === null ? 'bell' : formatPrice(a.p0)}`,
     `t=${a.t}`,
   ]
   if (a.wallet) parts.push(`w=${a.wallet}`)

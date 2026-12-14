@@ -3,6 +3,8 @@ import { botSideOf, CallRow, crowdShare, PREPARE_TTL } from './calls'
 import * as cg from './coingecko'
 import { Env, nowSec } from './env'
 import type { Horizon } from './memo'
+import { priceAt } from './oracle'
+import { slotAtOrAfter } from './fairplay'
 
 export const PUSH_THRESHOLD = 0.0005 // moves under 0.05% are a push
 export const MULTIPLIER: Record<Horizon | '3m', number> = { '24h': 1, '4h': 0.6, '1h': 0.4, '5m': 0.2, '3m': 0.2 }
@@ -102,13 +104,56 @@ async function settleOne(env: Env, c: DueCall, p1: number | null) {
   return true
 }
 
-/** Settles due calls (all, or only `ids`). One uncached price read per token. Returns how many settled. */
+/** Void a call with no EXP change (the oracle had no valid price in time). */
+async function voidCall(env: Env, id: string, now: number) {
+  await env.DB.prepare("UPDATE calls SET result = 'PUSH', exp_delta = 0, settled_at = ? WHERE id = ? AND settled_at IS NULL")
+    .bind(now, id)
+    .run()
+}
+
+/**
+ * Gap-rule calls (plan v2 B1.3): the start price is the snapshot at start_slot, the end price the
+ * snapshot at the first slot at or after settle_at. Run every tick.
+ */
+export async function settleGapCalls(env: Env, now = nowSec()) {
+  const starts = await env.DB.prepare(
+    `SELECT c.id, c.start_slot, p.token_address FROM calls c JOIN prompts p ON p.id = c.prompt_id
+     WHERE c.committed = 1 AND c.settled_at IS NULL AND c.start_slot IS NOT NULL AND c.p0 = 0 AND c.start_slot <= ? LIMIT 50`,
+  )
+    .bind(now)
+    .all<{ id: string; start_slot: number; token_address: string }>()
+  for (const c of starts.results) {
+    const p = await priceAt(env, c.token_address, c.start_slot, now)
+    if (p.status === 'ok') await env.DB.prepare('UPDATE calls SET p0 = ? WHERE id = ? AND p0 = 0').bind(p.price, c.id).run()
+    else if (p.status === 'fail') await voidCall(env, c.id, now)
+  }
+  const { results } = await env.DB.prepare(
+    `SELECT c.*, p.token_address, p.pool_address FROM calls c JOIN prompts p ON p.id = c.prompt_id
+     WHERE c.committed = 1 AND c.settled_at IS NULL AND c.start_slot IS NOT NULL AND c.p0 > 0 AND c.settle_at <= ?
+     ORDER BY c.settle_at ASC LIMIT 40`,
+  )
+    .bind(now)
+    .all<DueCall>()
+  let n = 0
+  for (const c of results) {
+    const p = await priceAt(env, c.token_address, slotAtOrAfter(c.settle_at), now)
+    if (p.status === 'wait') continue
+    if (p.status === 'fail') {
+      await voidCall(env, c.id, now)
+      continue
+    }
+    if (await settleOne(env, c, p.price)) n++
+  }
+  return n
+}
+
+/** Settles due legacy calls (all, or only `ids`). One uncached price read per token. Returns how many settled. */
 export async function settleDue(env: Env, ids?: string[], limit = 40) {
   const now = nowSec()
   const filter = ids?.length ? `AND c.id IN (${ids.map(() => '?').join(',')})` : ''
   const { results } = await env.DB.prepare(
     `SELECT c.*, p.token_address, p.pool_address FROM calls c JOIN prompts p ON p.id = c.prompt_id
-     WHERE c.committed = 1 AND c.settled_at IS NULL AND c.settle_at <= ? ${filter}
+     WHERE c.committed = 1 AND c.settled_at IS NULL AND c.start_slot IS NULL AND c.settle_at <= ? ${filter}
      ORDER BY c.settle_at ASC LIMIT ?`,
   )
     .bind(now, ...(ids ?? []), limit)

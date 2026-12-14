@@ -1,4 +1,6 @@
 // Calls: prepare (stamp p0, build memo), commit (verify signature or anchor), crowd split, matching.
+import { fillSlotFor } from './fairplay'
+import { registerAsset, watch } from './oracle'
 import { botPick } from './duel'
 import { getAddressEncoder, address } from '@solana/kit'
 import { verifyMessageSignature } from '@solana/wallet-standard-util'
@@ -33,6 +35,7 @@ export interface CallRow {
   side: Side
   confidence: number
   p0: number
+  start_slot: number | null
   called_at: number
   settle_at: number
   on_time: number
@@ -102,8 +105,10 @@ export async function prepareCall(
       throw new CallError(409, 'lightning_limit', `That's all ${LIGHTNING_PER_DAY} Lightning calls for today.`)
   }
 
-  // p0 is stamped here, uncached, so the client cannot choose a favourable price.
-  const { price: p0 } = await cg.tokenPrice(env, prompt.token_address, true)
+  // Fair play (plan v2 B1.3): no price is read here. The start price is the first CoinGecko snapshot
+  // at least 30 s after the call is committed, so nobody can call a move already seen on a faster feed.
+  // p0 = 0 until then.
+  const p0 = 0
   const t = nowSec()
   const id = newId()
   const onTime = horizon === '24h' && t >= prompt.push_at && t <= prompt.push_at + ON_TIME_WINDOW ? 1 : 0
@@ -113,7 +118,7 @@ export async function prepareCall(
     horizon,
     side,
     confidence,
-    p0,
+    p0: null,
     t,
     wallet: horizon === '24h' ? undefined : wallet,
   })
@@ -182,11 +187,21 @@ export async function commitCall(
     }
   }
 
+  // The start price is taken after the gap from commit time; the clock starts at that snapshot.
+  const startSlot = fillSlotFor(nowSec())
   const updated = await env.DB.prepare(
-    'UPDATE calls SET committed = 1, tx_signature = ?, msg_signature = ?, memo_verified = ? WHERE id = ? AND committed = 0',
+    `UPDATE calls SET committed = 1, tx_signature = ?, msg_signature = ?, memo_verified = ?, start_slot = ?, settle_at = ?
+     WHERE id = ? AND committed = 0`,
   )
-    .bind(txSignature, msgSignature, verified, call.id)
+    .bind(txSignature, msgSignature, verified, startSlot, startSlot + HORIZON_SECONDS[call.horizon], call.id)
     .run()
+  if (updated.meta.changes) {
+    const prompt = await env.DB.prepare('SELECT token_address FROM prompts WHERE id = ?').bind(call.prompt_id).first<{ token_address: string }>()
+    if (prompt)
+      await registerAsset(env, prompt.token_address)
+        .then(() => watch(env, [prompt.token_address], startSlot + HORIZON_SECONDS[call.horizon] + 300))
+        .catch((e) => console.warn('watch failed', call.id, e))
+  }
   if (!updated.meta.changes) return describeCall(env, (await getCallRow(env, call.id))!)
 
   if (call.horizon !== '24h') {

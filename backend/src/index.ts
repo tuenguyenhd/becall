@@ -1,4 +1,7 @@
 import { Hono } from 'hono'
+import * as trade from './trade'
+import * as predict from './predict'
+import * as coins from './coins'
 import { kickTicker } from './ticker'
 import { oracleCleanup } from './oracle'
 import { cors } from 'hono/cors'
@@ -15,7 +18,7 @@ import { createSession, readSession } from './session'
 import { applySeekerStatus, checkSeeker } from './seeker'
 import { faucetBalance, topUp } from './faucet'
 import { getProfile, upsertUser } from './users'
-import { dropStalePrepared, settleDue } from './settle'
+import { dropStalePrepared, settleDue, settleGapCalls } from './settle'
 import { answerRound, nextRounds, seedCoin, WarmupError } from './warmup'
 import { leaderboard } from './leaderboard'
 import { detectMove, movesToday, openMove } from './moves'
@@ -183,7 +186,7 @@ app.get('/v1/calls/:id', async (c) => {
   let call = await getCallRow(c.env, c.req.param('id'))
   // Settle on read when due, so the result shows within seconds instead of waiting for the cron.
   if (call && call.wallet === c.get('wallet') && call.committed && !call.settled_at && call.settle_at <= nowSec()) {
-    await settleDue(c.env, [call.id])
+    await (call.start_slot ? settleGapCalls(c.env) : settleDue(c.env, [call.id]))
     call = await getCallRow(c.env, call.id)
   }
   if (!call || call.wallet !== c.get('wallet') || !call.committed) return c.json({ error: 'not_found' }, 404)
@@ -285,6 +288,44 @@ app.post('/v1/duel/pick', async (c) => {
   return duelRoute(c, () => duel.pick(c.env, c.get('wallet'), body.side, body.confidence, (p) => c.executionCtx.waitUntil(p)))
 })
 
+// ---------- v2: coins, Trading Duel, Prediction Challenge ----------
+
+const v2Route = async (c: { json: (b: unknown, s?: number) => Response }, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof trade.TradeError || e instanceof predict.PredictError || e instanceof coins.CoinError)
+      return c.json({ error: 'game', message: e.message }, e.status)
+    if (e instanceof social.SocialError) return c.json({ error: 'social', message: e.message }, e.status)
+    throw e
+  }
+}
+app.get('/v1/coins/lists', (c) => v2Route(c, async () => ({ ...(await coins.coinListsView(c.env)), attribution: ATTRIBUTION })))
+app.get('/v1/coins/check/:address', (c) => v2Route(c, () => coins.checkCoin(c.env, c.req.param('address'))))
+app.get('/v1/trade/status', (c) => v2Route(c, async () => ({ ...(await trade.status(c.env, c.get('wallet'))), attribution: ATTRIBUTION })))
+app.post('/v1/trade/ready', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { coin?: unknown; verifiedOnly?: unknown }
+  return v2Route(c, () => trade.ready(c.env, c.get('wallet'), b))
+})
+app.post('/v1/trade/leave', (c) => v2Route(c, () => trade.leave(c.env, c.get('wallet'))))
+app.post('/v1/trade/ai', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { coin?: unknown }
+  return v2Route(c, () => trade.vsHouse(c.env, c.get('wallet'), b))
+})
+app.post('/v1/trade/order', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { side?: unknown; address?: unknown; fraction?: unknown }
+  return v2Route(c, () => trade.placeOrder(c.env, c.get('wallet'), b))
+})
+app.get('/v1/trade/history', (c) => v2Route(c, () => trade.history(c.env, c.get('wallet'))))
+app.get('/v1/trade/:id/result', (c) => v2Route(c, async () => ({ ...(await trade.result(c.env, c.req.param('id'), c.get('wallet'))), attribution: ATTRIBUTION })))
+app.post('/v1/trade/:id/rematch', (c) => v2Route(c, () => trade.rematch(c.env, c.req.param('id'), c.get('wallet'))))
+app.get('/v1/predict/lobby', (c) => v2Route(c, async () => ({ ...(await predict.lobby(c.env, c.get('wallet'))), attribution: ATTRIBUTION })))
+app.post('/v1/predict/enter', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { roundId?: unknown; pick?: unknown }
+  return v2Route(c, () => predict.enter(c.env, c.get('wallet'), b))
+})
+app.get('/v1/predict/history', (c) => v2Route(c, () => predict.history(c.env, c.get('wallet'))))
+
 // ---------- Ask Gecko ----------
 
 app.get('/v1/gecko', async (c) => c.json({ ...(await gecko.history(c.env, c.get('wallet'))), attribution: ATTRIBUTION }))
@@ -328,6 +369,11 @@ app.post('/v1/connections/:id/text', async (c) => {
 })
 app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/connections/:id/trade', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { coin?: unknown }
+  const coin = typeof b.coin === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(b.coin) ? b.coin : 'any'
+  return socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'trade', coin))
+})
 app.post('/v1/connections/:id/punch', (c) =>
   socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'punch')),
 )
