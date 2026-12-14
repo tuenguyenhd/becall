@@ -1,22 +1,22 @@
 # BeCall
 
-**Call the market. Prove you are good.**
+**Out-trade a stranger in 5 minutes. CoinGecko referees.**
 
-BeCall is a native Android game for the Solana Seeker. You pick **▲ Up** or **▼ Down** on a real Solana token, hold the button to set your confidence, and the real price decides. Your calls are written to Solana devnet, so your record can be checked in an explorer. No money is at stake: you play for EXP, levels, streaks and a place on the weekly board.
+BeCall is a native Android game for the Solana Seeker. The headline mode is the **Trading Duel**: you and another player each get 10,000 virtual USDC, the same coins and 5 minutes. Buy and sell at live CoinGecko on-chain prices; the best return wins. If nobody is waiting, play the **AI Trader** (powered by Claude) or Gecko Bot. Around it sit quick **Up or Down** prediction rounds, a wallet-signed Daily round, friends, chat and a punch-off mini-game. Every result is recorded on Solana devnet. No money is at stake: you play for EXP, levels, streaks and a place on the weekly boards.
 
 <p>
-  <img src="docs/screens/lobby.png" width="200" alt="Home: Quick Duel and today's missions" />
-  <img src="docs/screens/daily-call-onchain.png" width="200" alt="Daily Call signed on-chain" />
-  <img src="docs/screens/duel.png" width="200" alt="Quick Duel" />
-  <img src="docs/screens/ask-gecko.png" width="200" alt="Ask Gecko with CoinGecko data" />
+  <img src="docs/screens/v2-home.png" width="200" alt="Home: Trading Duel first" />
+  <img src="docs/screens/v2-trade-live.png" width="200" alt="A live Trading Duel" />
+  <img src="docs/screens/v2-trade-result.png" width="200" alt="Result with both trade lists revealed" />
+  <img src="docs/screens/v2-predict.png" width="200" alt="Quick round and Daily round" />
 </p>
 
 ## Try it
 
 1. Download the APK from the [latest release](https://github.com/tuenguyenhd/becall/releases/latest) and install it on a Seeker, an Android phone or an emulator.
 2. Have a Solana wallet that supports Mobile Wallet Adapter (Seeker's built-in wallet, Phantom, Solflare, or [fakewallet](https://github.com/solana-mobile/mobile-wallet-adapter) on an emulator).
-3. Open BeCall and tap **Connect**: one approval signs you in (Sign in with Solana). New wallets get a little devnet SOL automatically so they can sign calls.
-4. A four-page intro and five warm-up rounds on real past prices teach the game in about a minute. Then **Today's missions** on Home walks you through every mode.
+3. Open BeCall and tap **Sign in with Solana**: one approval, no transaction.
+4. Tap **PLAY NOW** on Home. No one around? **Play the AI Trader now** starts a match at once.
 
 The app talks to the hosted backend; you need no keys to try it.
 
@@ -24,50 +24,70 @@ The app talks to the hosted backend; you need no keys to try it.
 
 | Mode | Length | What happens |
 |---|---|---|
-| **Daily Call** | 24 h | One trending Solana token a day, picked from CoinGecko on-chain data. Your wallet signs the call as a memo on devnet. Keeps your streak alive. |
-| **Lightning** | 5 min | Same token, quick result, 5 a day. No wallet step: BeCall anchors the record on devnet for you. |
-| **Quick Duel** | 3 min | Up or Down against another player, picks hidden until both lock. If nobody is waiting, play Gecko Bot. |
+| **Trading Duel** | 5 min | 10,000 virtual USDC each, your coin plus SOL (or Random). Market orders of 25%, 50% or all. 0.1% fee per fill. Highest return wins; ties go to realized profit, then fewer fills. Both trade lists are revealed at the end. |
+| **AI Trader** | 5 min | A Claude model (Haiku) trades the other side through the same order path as a player, every 30 s, with one of three published styles. Its reasons are shown after the match. If it fails twice in a row, Gecko Bot takes over and the screen says so. |
+| **Quick round** | 5 min | SOL Up or Down. A new round every 5 minutes; everyone shares the same start and end price. +10 points and +20 EXP when right, streak bonuses at 3, 5 and 10. |
+| **Daily round** | 24 h | One trending Solana token a day. Your wallet signs the call as a memo on devnet. |
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
-| **Ask Gecko** | - | Ask about any Solana token. Answers use live CoinGecko data and show price cards and charts. Information, not advice. |
-| **Friends** | - | Connect with players you were matched against, send quick-chat phrases, challenge them to a duel. Text chat only after both players opt in. |
-| **Punch-off** | 30 s | Tap a friend's face to challenge them to a boxing mini-game: block the wind-up, punch the opening. Both phones play the same round from the same bell and see each other's health drop live; the server keeps score. Playing alone? Spar with Gecko Bot. Fight as a Solana meme mascot (BONK, WIF, POPCAT…). |
+| **Friends** | - | Connect with players you were matched against, quick-chat, challenge them to a Trading Duel or a Punch-off. Text chat only after both opt in. |
+| **Punch-off** | 30 s | A boxing mini-game against a friend or Gecko Bot. |
+| **Ask Gecko** | - | Ask about any Solana token; answers use live CoinGecko data. Information, not advice. |
 
-**Scoring.** A right call earns about +100 EXP × confidence on the Daily Call, more (up to 3×) when most players picked the other side and less (down to 0.6×) when you followed the crowd. A wrong call costs −40 / −160 / −360 at 1x / 2x / 3x, so 3x only pays if you are right more often than not. Big Move pays 0.4× and Lightning and duels 0.2× of those amounts. Beating an opponent who picked the other side adds +50 for a player or +20 for Gecko Bot. Moves under 0.05% are a push. The full rules are in the app under **Calls › How scoring works**.
+**Coins.** Any Solana coin can be picked if it passes CoinGecko checks: at least $100K liquidity, $50K 24-hour volume, 30 trades in the last hour, a pool older than 24 hours, top-10 holders under 60%, GT Score of 40 or more, no live mint or freeze authority, not a honeypot, not still on a bonding curve. Coins under $10M market cap are marked **LOW CAP** and pay +20% EXP for a win against a player.
 
-**Gecko Bot** is always labelled as a bot and picks by published rules: in a duel it always takes the other side of your pick, so every bot duel has a winner; on Lightning calls it follows the token's last 15-minute move. It never pretends to be a player.
+**Boards.** Overall, Trading, Prediction and Verified Seekers, weekly, plus all time.
+
+## Fair play: how the gaps work
+
+A price you can see on your phone is already a few seconds old, and CoinGecko's on-chain price updates when the pool trades. If an order filled at the price on screen, a player with a faster feed could buy a move that already happened. BeCall closes that gap the same way for every game:
+
+| Rule | Value | Why |
+|---|---|---|
+| Price snapshot | every 15 s, server-side | One shared clock. The phone's clock is never used. |
+| **Fill gap** | an order fills at the first valid snapshot at least **60 s** after it was sent | Measured: SOL's CoinGecko price never stayed unchanged for more than 30 s while the pool traded, so 60 s is twice the worst lag. You cannot trade on a move you have already seen. |
+| No cancel, no edit | - | You cannot send many orders and keep the lucky one. |
+| Hold before sell | 60 s after the fill | No buy-then-sell on one tick. |
+| Last minute closed | no new orders in the final 60 s | Nothing can be placed after the final price is knowable. |
+| Final price guard | the final price must be within 20% of the price a minute earlier, or the match uses the earlier one | A single bad tick cannot decide a match. |
+| Quiet coin | no new orders on a coin whose price has not moved for 90 s | A coin that stopped trading cannot be gamed with an old price. |
+| Prediction entries | close 60 s before the start | The start price is the snapshot at the start; you can never enter after seeing it. |
+| Daily and Big Move | the start price is the snapshot 60 s after you call (shown as "the start price is set at the bell") | Same gap as a trade. |
+| Settlement | from the order log only | The memo on devnet stores the first 16 characters of the SHA-256 of the log, so anyone can recompute the result. |
+
+Cash and coins are reserved when an order is sent, orders are spaced at least 5 s apart (checked atomically in SQL), and at most 40 orders and 3 pending per player per match. EXP limits: 20 rewarded duels a day, no EXP without a single fill, participation EXP only after the third duel with the same player in a day.
 
 ## How CoinGecko API is used
 
-CoinGecko data is the game board: it picks the token, fills every card, settles every call and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen that shows CoinGecko data carries the attribution "On-chain data provided by GeckoTerminal · Powered by CoinGecko API".
+CoinGecko data is the referee: it lists the coins, prices every fill, settles every round and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen with CoinGecko data carries "On-chain data provided by GeckoTerminal · Powered by CoinGecko API".
 
 | Endpoint (Pro API) | Used for |
 |---|---|
-| `/onchain/networks/solana/trending_pools` | Picking the Daily Call token (with liquidity, holder and stablecoin filters) |
-| `/onchain/networks/solana/tokens/{address}` and `/tokens/{address}/info` | Token card: name, image, price, top pools, holders and top-10 concentration |
-| `/onchain/networks/solana/tokens/multi/{addresses}` | Prices for the duel token list and Ask Gecko cards in one request |
-| `/onchain/networks/solana/pools/{pool}` | Pool stats and short-term price change (Gecko Bot's rule) |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` and `/ohlcv/minute` | The 48-hour chart on the call card, 24-hour and 7-day charts in Ask Gecko, and the minute price at settlement |
-| `/onchain/simple/networks/solana/token_price/{address}` | Opening and closing prices of calls and duels (uncached at settlement) |
+| `/onchain/networks/solana/pools/multi/{pools}` | The 15-second price snapshot for every coin in play (one call for up to 30 pools) |
+| `/onchain/networks/solana/trending_pools` | Trending coins for the coin picker and Random |
+| `/onchain/networks/solana/tokens/{address}` | Coin facts: price, market cap, top pools |
+| `/onchain/networks/solana/tokens/{address}/info` | Safety checks: mint and freeze authority, honeypot flag, GT Score, holder spread |
+| `/onchain/networks/solana/pools/{pool}` | Pool age, liquidity, trades in the last hour, bonding-curve status |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | The 48-hour chart on the Daily card, charts in Ask Gecko |
 | `/onchain/pools/megafilter` | Finding sharp moves for Big Move |
 | `/onchain/search/pools` | Ask Gecko: finding the token a player asks about |
-| `/coins/markets` (solana-ecosystem) and `/coins/list?include_platform=true` | The Quick Duel token list (large, liquid Solana tokens) |
-| `/coins/{id}/market_chart/range` | Warm-up rounds on real past prices |
+
+## How Claude is used
+
+The AI Trader calls `claude-haiku-5-5` through the Anthropic SDK, with a 4-second timeout and one `decide` tool (BUY, SELL or HOLD, an asset, 25/50/100%, and a reason code). It sees only what a player sees: prices since the start, its own cash and holdings, the opponent's return. Its order goes through the same `submitOrder` path and the same 60-second gap as yours, so it cannot see the future either. Sampling settings are omitted because Haiku 5.5 does not accept them. The key is a Worker secret; a daily call budget switches to Gecko Bot when reached.
 
 ## How Solana Mobile is used
 
 - **Scaffolded** from the official template (`npx solana-mobile@latest create`), Expo / React Native, built as a native Android APK.
 - **Sign in with Solana** through Mobile Wallet Adapter / Seeker Connect: one approval, verified on the backend.
-- **Signing on-chain:** each Daily Call is a memo transaction on Solana devnet, signed by the player's wallet and verified by the backend. Lightning calls and duels are anchored by BeCall's own devnet key, and every receipt links to the explorer.
-- **Seeker Genesis Token:** BeCall checks the Seeker Genesis Token on mainnet. Holders get a Verified badge and their own leaderboard tab. One token verifies one wallet.
-- **Built for the phone:** hold-to-call with haptics at each confidence step, a daily reminder notification and result notifications.
+- **On-chain records:** the Daily round is a memo transaction signed by the player's wallet. Trading Duels and Quick rounds are anchored by BeCall's devnet key with the order-log hash, and every result links to the explorer.
+- **Seeker Genesis Token:** checked on mainnet. Holders get a Verified badge, their own board and can choose to match only other verified Seekers.
+- **Built for the phone:** haptics on every fill and result, hold-to-call, a daily reminder.
 
-## Fair play and safety
+## Safety
 
-- No money, deposits or token stakes of any kind. EXP has no cash value. Not financial advice. BeCall is not affiliated with CoinGecko or with the meme coin projects whose mascots appear as fighters.
-- Opening and closing prices come from the server, never from the app. Duel picks stay hidden until both are locked.
-- Daily limits (5 Lightning calls, 10 duels, 10 Gecko questions), no EXP for an opponent who does not pick, and no opponent bonus after 3 duels with the same player in a day.
-- Ask Gecko answers with data and says "information, not advice". It never asks for, and refuses to handle, seed phrases or private keys.
-- Chat between players: connect only after a match, preset phrases by default, text only when both opt in and agree to the [chat rules](app/features/social/social-api.ts) (no links, addresses, phone numbers, seed phrases or scams). Report, block and delete are on every chat.
+- No money, deposits or token stakes of any kind. Virtual USDC and EXP have no cash value. Not financial advice. BeCall is not affiliated with CoinGecko, Anthropic or the meme coin projects whose mascots appear as fighters.
+- Gecko Bot and the AI Trader are always labelled; neither pretends to be a player.
+- Ask Gecko and chat never ask for, and refuse to handle, seed phrases or private keys. Chat: connect only after a match, preset phrases by default, text only when both opt in. Report, block and delete are on every chat.
 
 ## Repository
 
@@ -107,9 +127,9 @@ For development, `npm run android` builds a dev client and starts Metro. `npm te
 
 ## Roadmap
 
-- Sponsor-funded prizes for the weekly board.
-- Instant news calls from CoinGecko webhooks.
-- Push-style duel updates, friend lobbies and best-of-three duels.
+- Limit orders and short selling in Trading Duels (each needs its own gap rule first).
+- Best-of-three duels and friend lobbies.
+- Sponsor-funded prizes for the weekly boards.
 - Clan battles on market events, private friend groups, duo streaks and a home-screen widget.
 
 ---
