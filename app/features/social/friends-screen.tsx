@@ -74,6 +74,9 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
             After a duel, tap 🤝 Connect. If your opponent taps it too, you&apos;re connected: send quick chat,
             challenge each other, and turn on text chat if you both want it.
           </Text>
+          <Pressable testID="friends-play-duel" onPress={onDuel} style={[styles.primary, { marginTop: 8 }]}>
+            <Text style={styles.primaryText}>Play a Quick Duel</Text>
+          </Pressable>
         </View>
       ) : (
         <View style={[styles.card, { paddingVertical: 4 }]}>

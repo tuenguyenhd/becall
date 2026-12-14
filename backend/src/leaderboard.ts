@@ -15,7 +15,8 @@ export async function leaderboard(env: Env, wallet: string, scope: 'all' | 'week
   const scoreSql =
     scope === 'week'
       ? `(SELECT COALESCE(SUM(exp_delta), 0) FROM calls c WHERE c.wallet = u.wallet AND c.settled_at >= ${since})`
-      : 'u.exp'
+      : // All time counts settled calls only, so warm-up practice EXP does not rank anyone.
+        '(SELECT COALESCE(SUM(exp_delta), 0) FROM calls c WHERE c.wallet = u.wallet AND c.settled_at IS NOT NULL)'
   const where = scope === 'verified' ? 'WHERE u.verified_seeker = 1' : ''
   const { results } = await env.DB.prepare(
     `SELECT * FROM (SELECT u.wallet, u.handle, u.verified_seeker, u.exp, ${scoreSql} AS score FROM users u ${where})
@@ -23,7 +24,7 @@ export async function leaderboard(env: Env, wallet: string, scope: 'all' | 'week
   ).all<Row>()
   const mine = await env.DB.prepare(
     `SELECT score, (SELECT COUNT(*) FROM (SELECT ${scoreSql} AS score FROM users u ${where}) WHERE score > x.score) + 1 AS rank
-     FROM (SELECT ${scoreSql} AS score FROM users u WHERE u.wallet = ?) x`,
+     FROM (SELECT ${scoreSql} AS score FROM users u WHERE u.wallet = ?${scope === 'verified' ? ' AND u.verified_seeker = 1' : ''}) x`,
   )
     .bind(wallet)
     .first<{ score: number; rank: number }>()

@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import * as Haptics from 'expo-haptics'
-import React, { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { theme } from '@/constants/theme'
@@ -22,7 +22,7 @@ const PAGES: Page[] = [
         icon: 'chart-line',
         color: theme.up,
         title: 'Real prices',
-        text: 'Live Coingecko on-chain data for every call.',
+        text: 'Live CoinGecko on-chain data for every call.',
       },
       {
         icon: 'check-decagram',
@@ -117,6 +117,15 @@ export function IntroScreen({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0)
   const page = PAGES[i]
   const last = i === PAGES.length - 1
+  // Android Back goes to the previous page, then closes the intro (never exits the app).
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (i > 0) setI(i - 1)
+      else onDone()
+      return true
+    })
+    return () => sub.remove()
+  }, [i, onDone])
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.top}>

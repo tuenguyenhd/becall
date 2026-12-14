@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
 
-const STEP_MS = 550
+// A normal press is 1x; 2x and 3x need a deliberate hold (about 1 s and 2 s).
+const STEP_MS = 1000
 
 /**
  * Press and hold to set confidence (1x, 2x, 3x with a haptic tick at each step), release to commit.

@@ -65,7 +65,9 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
   const todays = (calls.data?.calls ?? []).filter((c) => c.promptId === promptId)
   const dailyDone = todays.some((c) => c.horizon === '24h')
   const lightningLeft = LIGHTNING_PER_DAY - todays.filter((c) => c.horizon === '5m').length
-  const active = todays.find((c) => c.id === activeId) ?? todays[0]
+  // Show the call for the mode on screen, so the Daily tab never shows a Lightning call.
+  const active =
+    todays.find((c) => c.id === activeId && c.horizon === horizon) ?? todays.find((c) => c.horizon === horizon)
   const blocked = horizon === '24h' ? dailyDone : lightningLeft <= 0
   const [seenStart, setSeenStart] = useState<number | undefined>()
   if (start && start.n !== seenStart) {
@@ -237,7 +239,7 @@ export function HomeScreen({ start }: { start?: { horizon: Horizon; n: number } 
           ],
           [
             'Wrong',
-            '−40 at 1x, −160 at 2x, −360 at 3x. So 3x only pays if you are right more often than not. A move under 0.05% is a push: no EXP either way.',
+            '−40 at 1x, −160 at 2x, −360 at 3x. So 3x only pays if you are right more than about 55% of the time. A move under 0.05% is a push: no EXP either way.',
           ],
           ['Shorter games', 'Big Move pays 0.4×, Lightning and duels 0.2× of the daily amounts.'],
           [
@@ -293,7 +295,8 @@ export function ActiveCall({ initial, symbol, token }: { initial: CallView; symb
         <ResultBlock c={c} symbol={symbol} oppName={oppName} />
       ) : (
         <Text style={styles.muted}>
-          ${symbol} at {formatPrice(c.p0)} · settles in {formatCountdown(c.settleAt - now)}
+          ${symbol} at {formatPrice(c.p0)} ·{' '}
+          {c.settleAt > now ? `settles in ${formatCountdown(c.settleAt - now)}` : 'settling now…'}
           {c.onTime ? ' · on time +25%' : ''}
         </Text>
       )}

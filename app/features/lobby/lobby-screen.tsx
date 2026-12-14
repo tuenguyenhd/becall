@@ -7,6 +7,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { GeckoIcon } from '@/components/gecko-icon'
+import { InfoSheet } from '@/components/info-sheet'
 import { theme } from '@/constants/theme'
 import { getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
 import { useNow } from '@/features/call/home-screen'
@@ -55,6 +56,7 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
     refetchInterval: 60_000,
   })
   const social = useConnections()
+  const [moveInfo, setMoveInfo] = React.useState(false)
   // The app opens on the lobby, so schedule today's reminder here as well as on the Calls tab.
   const todayPrompt = today.data?.prompt
   React.useEffect(() => {
@@ -128,6 +130,26 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           <GeckoIcon size={40} />
         </Pressable>
       </View>
+
+      {/* The day's main call comes first until it is made. */}
+      {today.data && calls.data && !daily ? (
+        <Pressable
+          testID="lobby-daily-first"
+          onPress={() => tap({ tab: 'play', horizon: '24h' })}
+          style={styles.dailyFirst}
+        >
+          {today.data.prompt.imageUrl ? (
+            <Image source={{ uri: today.data.prompt.imageUrl }} style={styles.dailyFirstIcon} />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.dailyFirstKicker}>TODAY&apos;S CALL · 24 H</Text>
+            <Text style={styles.dailyFirstTitle}>${today.data.prompt.symbol}: up or down?</Text>
+          </View>
+          <View style={styles.dailyFirstButton}>
+            <Text style={styles.dailyFirstButtonText}>Call it</Text>
+          </View>
+        </Pressable>
+      ) : null}
 
       {/* Hero: Quick Duel */}
       <Pressable testID="lobby-duel" onPress={() => tap({ tab: 'duel' })} style={styles.hero}>
@@ -247,13 +269,13 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           }
           badge={openMove && !myMove ? { text: 'LIVE', color: theme.danger } : undefined}
           dim={!openMove}
-          onPress={() => tap({ tab: 'play', horizon: '24h' })}
+          onPress={() => (openMove ? tap({ tab: 'play', horizon: '24h' }) : setMoveInfo(true))}
         />
         <Tile
           testID="lobby-gecko"
           icon={<GeckoIcon size={30} />}
           title="Ask Gecko"
-          line="AI on Coingecko data"
+          line="AI on CoinGecko data"
           status={
             gecko.data
               ? `${gecko.data.questionsLeft} of ${gecko.data.questionsPerDay} questions left`
@@ -294,7 +316,20 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           onPress={() => tap({ tab: 'board' })}
         />
       </View>
-      <Text style={styles.footer}>On-chain data by GeckoTerminal · Powered by Coingecko API</Text>
+      <Text style={styles.footer}>On-chain data by GeckoTerminal · Powered by CoinGecko API</Text>
+      <InfoSheet
+        visible={moveInfo}
+        onClose={() => setMoveInfo(false)}
+        title="Big Move"
+        lines={[
+          [
+            'When it opens',
+            'When a liquid Solana token jumps or drops sharply within an hour, BeCall opens a 1-hour call on it.',
+          ],
+          ['What you do', 'Chase the move or fade it: will it keep going for the next hour?'],
+          ['Right now', 'No sharp move yet. The tile turns LIVE when one opens.'],
+        ]}
+      />
     </ScrollView>
   )
 }
@@ -429,4 +464,19 @@ const styles = StyleSheet.create({
   badge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
   footer: { color: theme.muted, fontSize: 11, textAlign: 'center', marginTop: 4 },
+  dailyFirst: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.card,
+    borderColor: theme.accent,
+    borderWidth: 2,
+    borderRadius: theme.radius,
+    padding: 14,
+  },
+  dailyFirstIcon: { width: 44, height: 44, borderRadius: 22 },
+  dailyFirstKicker: { color: theme.accent, fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
+  dailyFirstTitle: { color: theme.text, fontSize: 19, fontWeight: '900' },
+  dailyFirstButton: { backgroundColor: theme.accent, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  dailyFirstButtonText: { color: theme.bg, fontSize: 16, fontWeight: '900' },
 })

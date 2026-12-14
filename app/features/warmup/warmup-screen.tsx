@@ -12,7 +12,7 @@ import { formatPct, formatPrice } from '@/utils/format'
 import { formatError } from '@/utils/format-error'
 import { askNotificationPermission } from '@/utils/notifications'
 
-const WARMUP_ATTRIBUTION = { text: 'Price history provided by Coingecko API', url: 'https://www.coingecko.com/en/api' }
+const WARMUP_ATTRIBUTION = { text: 'Price history provided by CoinGecko API', url: 'https://www.coingecko.com/en/api' }
 
 const fmtDate = (t: number) =>
   new Date(t * 1000).toLocaleString('en-GB', {

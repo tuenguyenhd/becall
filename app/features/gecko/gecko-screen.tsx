@@ -15,7 +15,7 @@ import { formatError } from '@/utils/format-error'
 
 const SUGGESTIONS = ["What's trending on Solana?", 'How is JUP doing this week?', 'Is BONK safe to hold?']
 
-/** Ask Gecko: short questions about Solana tokens, answered from Coingecko data. Information only. */
+/** Ask Gecko: short questions about Solana tokens, answered from CoinGecko data. Information only. */
 export function GeckoScreen() {
   const { token } = useSession()
   const queryClient = useQueryClient()
@@ -60,7 +60,7 @@ export function GeckoScreen() {
           <GeckoIcon size={36} />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>Ask Gecko</Text>
-            <Text style={styles.muted}>Coingecko data · information, not advice</Text>
+            <Text style={styles.muted}>CoinGecko data · information, not advice</Text>
           </View>
           <Pressable
             testID="gecko-close"

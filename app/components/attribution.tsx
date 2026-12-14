@@ -2,11 +2,11 @@ import { Linking, Pressable, Text } from 'react-native'
 import { theme } from '@/constants/theme'
 
 export const ATTRIBUTION_FALLBACK = {
-  text: 'On-chain data provided by GeckoTerminal · Powered by Coingecko API',
+  text: 'On-chain data provided by GeckoTerminal · Powered by CoinGecko API',
   url: 'https://www.coingecko.com/en/api',
 }
 
-/** Required wherever Coingecko data is shown. Links to Coingecko. */
+/** Required wherever CoinGecko data is shown. Links to CoinGecko. */
 export function Attribution({ text, url }: { text?: string; url?: string } = {}) {
   return (
     <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url ?? ATTRIBUTION_FALLBACK.url)}>

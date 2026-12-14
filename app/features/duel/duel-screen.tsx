@@ -159,9 +159,13 @@ function Waiting({
   return (
     <View style={[styles.card, { alignItems: 'center' }]}>
       <Text style={styles.big}>Waiting for a player…</Text>
-      <Text style={styles.timer}>{formatCountdown(waited)}</Text>
+      <Text style={styles.timer}>
+        {Math.floor(waited / 60)}:{String(waited % 60).padStart(2, '0')}
+      </Text>
       <Text style={styles.muted}>
-        {s.playersReady} {s.playersReady === 1 ? 'player' : 'players'} ready
+        {s.playersReady
+          ? `${s.playersReady} other ${s.playersReady === 1 ? 'player' : 'players'} waiting`
+          : 'Nobody else is waiting'}
       </Text>
       {s.botOffer ? (
         <>
@@ -222,15 +226,19 @@ function DuelPanel({
   onDone: () => void
 }) {
   const now = useNow()
+  const queryClient = useQueryClient()
   const lastOutcome = useRef<string | null>(null)
   useEffect(() => {
     if (d.outcome && lastOutcome.current !== d.outcome) {
       lastOutcome.current = d.outcome
+      // EXP changed: refresh the header, Me and history.
+      void queryClient.invalidateQueries({ queryKey: ['me'] })
+      void queryClient.invalidateQueries({ queryKey: ['calls'] })
       void Haptics.notificationAsync(
         d.outcome === 'win' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
       )
     }
-  }, [d.outcome])
+  }, [d.outcome, queryClient])
 
   const header = (
     <View style={styles.row}>
@@ -326,7 +334,11 @@ function DuelPanel({
                   ? '❌ They win'
                   : d.outcome === 'void'
                     ? 'No picks: void'
-                    : '🤝 Draw'}
+                    : (d.expDelta ?? 0) < 0
+                      ? 'Both wrong'
+                      : (d.expDelta ?? 0) > 0
+                        ? 'Both right'
+                        : '🤝 Draw'}
             </Text>
             <Text style={[styles.result, { color: (d.expDelta ?? 0) >= 0 ? theme.accent : theme.danger }]}>
               {(d.expDelta ?? 0) > 0 ? '+' : ''}

@@ -1,10 +1,10 @@
-// The only module that talks to Coingecko, and the only place the API key is read.
-// With COINGECKO_API_KEY set: Coingecko Pro API (on-chain / GeckoTerminal endpoints).
-// Without it: GeckoTerminal's public API (same Coingecko data, same response shapes, low rate limit).
+// The only module that talks to CoinGecko, and the only place the API key is read.
+// With COINGECKO_API_KEY set: CoinGecko Pro API (on-chain / GeckoTerminal endpoints).
+// Without it: GeckoTerminal's public API (same CoinGecko data, same response shapes, low rate limit).
 import { Env, nowSec } from './env'
 
 export const ATTRIBUTION = {
-  text: 'On-chain data provided by GeckoTerminal · Powered by Coingecko API',
+  text: 'On-chain data provided by GeckoTerminal · Powered by CoinGecko API',
   url: 'https://www.coingecko.com/en/api',
 }
 
@@ -21,7 +21,7 @@ export class CoingeckoError extends Error {
     public status: number,
     public path: string,
   ) {
-    super(`Coingecko ${status} on ${path}`)
+    super(`CoinGecko ${status} on ${path}`)
   }
 }
 
@@ -135,7 +135,7 @@ interface PoolPriceResponse {
   }
 }
 
-/** Deepest pool for a token (the first of Coingecko's top pools). Cached an hour. */
+/** Deepest pool for a token (the first of CoinGecko's top pools). Cached an hour. */
 async function topPool(env: Env, address: string) {
   const t = await get<TokenResponse>(env, `/networks/solana/tokens/${address}?include=top_pools`, 60 * 60)
   const id = t.data.relationships?.top_pools?.data[0]?.id
@@ -143,7 +143,7 @@ async function topPool(env: Env, address: string) {
 }
 
 /**
- * Live USD price of a token. Read from its deepest pool: Coingecko's token-level price (simple and
+ * Live USD price of a token. Read from its deepest pool: CoinGecko's token-level price (simple and
  * token endpoints) can stay frozen for minutes on busy tokens (SOL was unchanged for 2+ minutes on
  * 13 Dec while its pools moved), which turned 3- and 5-minute calls into false draws.
  * Falls back to the token-level price when the pool read fails.
@@ -203,10 +203,10 @@ export async function poolPriceAt(env: Env, pool: string, t: number): Promise<nu
 }
 
 /**
- * Coin price history from Coingecko's core API (needs the key). A range under 90 days comes back hourly.
+ * Coin price history from CoinGecko's core API (needs the key). A range under 90 days comes back hourly.
  * Returns [ms, price][]; used only by the warm-up seed.
  */
-/** GET on Coingecko's core API (needs the key). Not cached here; callers cache their own result. */
+/** GET on CoinGecko's core API (needs the key). Not cached here; callers cache their own result. */
 export async function coreGet<T>(env: Env, path: string): Promise<T> {
   const key = apiKey(env)
   if (!key) throw new CoingeckoError(401, path)

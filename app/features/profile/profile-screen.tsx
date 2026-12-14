@@ -19,6 +19,7 @@ export function ProfileScreen({ onHelp }: { onHelp?: () => void }) {
   const queryClient = useQueryClient()
   const calls = useQuery({ queryKey: ['calls', token], queryFn: () => listCalls(token!), enabled: !!token })
   const [checking, setChecking] = useState(false)
+  const [seekerNote, setSeekerNote] = useState<string | null>(null)
   if (!profile) return null
   const p = profile
   const from = levelStart(p.level)
@@ -29,8 +30,15 @@ export function ProfileScreen({ onHelp }: { onHelp?: () => void }) {
   const recheck = async () => {
     setChecking(true)
     try {
-      await api<{ profile: Profile }>('/v1/me/refresh-seeker', { token: token!, method: 'POST' })
+      const res = await api<{ profile: Profile }>('/v1/me/refresh-seeker', { token: token!, method: 'POST' })
+      setSeekerNote(
+        res.profile?.verifiedSeeker
+          ? 'Verified: Seeker Genesis Token found.'
+          : 'No Seeker Genesis Token in this wallet. Connect the wallet that holds it to get the badge.',
+      )
       await queryClient.invalidateQueries({ queryKey: ['me'] })
+    } catch {
+      setSeekerNote('Could not check right now. Try again in a minute.')
     } finally {
       setChecking(false)
     }
@@ -50,6 +58,7 @@ export function ProfileScreen({ onHelp }: { onHelp?: () => void }) {
           </Pressable>
         ) : null}
       </View>
+      {seekerNote ? <Text style={styles.muted}>{seekerNote}</Text> : null}
 
       <View style={styles.card}>
         <View style={styles.between}>

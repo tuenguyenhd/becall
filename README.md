@@ -8,7 +8,7 @@ BeCall is a native Android game for the Solana Seeker. You pick **▲ Up** or **
   <img src="docs/screens/lobby.png" width="200" alt="Home: Quick Duel and today's missions" />
   <img src="docs/screens/daily-call-onchain.png" width="200" alt="Daily Call signed on-chain" />
   <img src="docs/screens/duel.png" width="200" alt="Quick Duel" />
-  <img src="docs/screens/ask-gecko.png" width="200" alt="Ask Gecko with Coingecko data" />
+  <img src="docs/screens/ask-gecko.png" width="200" alt="Ask Gecko with CoinGecko data" />
 </p>
 
 ## Try it
@@ -24,20 +24,20 @@ The app talks to the hosted backend; you need no keys to try it.
 
 | Mode | Length | What happens |
 |---|---|---|
-| **Daily Call** | 24 h | One trending Solana token a day, picked from Coingecko on-chain data. Your wallet signs the call as a memo on devnet. Keeps your streak alive. |
+| **Daily Call** | 24 h | One trending Solana token a day, picked from CoinGecko on-chain data. Your wallet signs the call as a memo on devnet. Keeps your streak alive. |
 | **Lightning** | 5 min | Same token, quick result, 5 a day. No wallet step: BeCall anchors the record on devnet for you. |
 | **Quick Duel** | 3 min | Up or Down against another player, picks hidden until both lock. If nobody is waiting, play Gecko Bot. |
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
-| **Ask Gecko** | - | Ask about any Solana token. Answers use live Coingecko data and show price cards and charts. Information, not advice. |
+| **Ask Gecko** | - | Ask about any Solana token. Answers use live CoinGecko data and show price cards and charts. Information, not advice. |
 | **Friends** | - | Connect with players you were matched against, send quick-chat phrases, challenge them to a duel. Text chat only after both players opt in. |
 
 **Scoring.** A right call earns about +100 EXP × confidence on the Daily Call, more (up to 3×) when most players picked the other side and less (down to 0.6×) when you followed the crowd. A wrong call costs −40 / −160 / −360 at 1x / 2x / 3x, so 3x only pays if you are right more often than not. Big Move pays 0.4× and Lightning and duels 0.2× of those amounts. Beating an opponent who picked the other side adds +50 for a player or +20 for Gecko Bot. Moves under 0.05% are a push. The full rules are in the app under **Calls › How scoring works**.
 
 **Gecko Bot** is always labelled as a bot and picks by one published rule: it follows the token's last 15-minute move. It never pretends to be a player.
 
-## How Coingecko API is used
+## How CoinGecko API is used
 
-Coingecko data is the game board: it picks the token, fills every card, settles every call and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen that shows Coingecko data carries the attribution "On-chain data provided by GeckoTerminal · Powered by Coingecko API".
+CoinGecko data is the game board: it picks the token, fills every card, settles every call and powers Ask Gecko. All calls go through the backend, which holds the Pro API key; the app never sees it. Every screen that shows CoinGecko data carries the attribution "On-chain data provided by GeckoTerminal · Powered by CoinGecko API".
 
 | Endpoint (Pro API) | Used for |
 |---|---|
@@ -73,7 +73,7 @@ Coingecko data is the game board: it picks the token, fills every card, settles 
 | Folder | What it is |
 |---|---|
 | `app/` | Expo / React Native Android app |
-| `backend/` | Cloudflare Worker (Hono) with D1: sign-in, Coingecko proxy, calls, duels, settlement cron, Ask Gecko, social |
+| `backend/` | Cloudflare Worker (Hono) with D1: sign-in, CoinGecko proxy, calls, duels, settlement cron, Ask Gecko, social |
 | `docs/screens/` | Screenshots |
 
 ## Setup
@@ -108,10 +108,10 @@ For development, `npm run android` builds a dev client and starts Metro. `npm te
 
 - Sponsor-funded prizes for the weekly board.
 - A no-loss prize pool, where deposits earn yield and only the yield is paid out as prizes, subject to legal review.
-- Instant news calls from Coingecko webhooks.
+- Instant news calls from CoinGecko webhooks.
 - Push-style duel updates, friend lobbies and best-of-three duels.
 - Clan battles on market events, private friend groups, duo streaks and a home-screen widget.
 
 ---
 
-On-chain data provided by GeckoTerminal · Powered by [Coingecko API](https://www.coingecko.com/en/api).
+On-chain data provided by GeckoTerminal · Powered by [CoinGecko API](https://www.coingecko.com/en/api).
