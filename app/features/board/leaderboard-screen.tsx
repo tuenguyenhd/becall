@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
+import { useNow } from '@/features/call/home-screen'
 import { useSession } from '@/features/session/session-provider'
 import { api } from '@/utils/api'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatCountdown } from '@/utils/format'
 import { formatError } from '@/utils/format-error'
 
-type Scope = 'week' | 'all' | 'verified'
+type Scope = 'week' | 'trading' | 'prediction' | 'verified' | 'all'
 interface Board {
   scope: Scope
   weekEnds: number
@@ -24,13 +25,24 @@ interface Board {
   you: { rank: number; score: number } | null
 }
 const TABS: { scope: Scope; label: string }[] = [
-  { scope: 'week', label: 'This week' },
-  { scope: 'all', label: 'All time' },
+  { scope: 'week', label: 'Overall' },
+  { scope: 'trading', label: 'Trading' },
+  { scope: 'prediction', label: 'Prediction' },
   { scope: 'verified', label: 'Seekers ✓' },
+  { scope: 'all', label: 'All time' },
 ]
+
+const DESCRIBE: Record<Scope, string> = {
+  week: 'EXP this week from Trading Duels, rounds and calls',
+  trading: 'EXP from Trading Duels this week',
+  prediction: 'EXP from Daily, Quick and Big Move rounds this week',
+  verified: 'Overall this week, wallets holding a Seeker Genesis Token',
+  all: 'All EXP from real games, no practice',
+}
 
 export function LeaderboardScreen() {
   const { token } = useSession()
+  const now = useNow()
   const [scope, setScope] = useState<Scope>('week')
   const q = useQuery({
     queryKey: ['board', scope, token],
@@ -48,7 +60,7 @@ export function LeaderboardScreen() {
       }
     >
       <Text style={styles.brand}>Leaderboard</Text>
-      <View style={styles.tabs}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {TABS.map((t) => (
           <Pressable
             key={t.scope}
@@ -58,13 +70,13 @@ export function LeaderboardScreen() {
             <Text style={[styles.tabText, scope === t.scope && { color: theme.text }]}>{t.label}</Text>
           </Pressable>
         ))}
-      </View>
-      {scope === 'week' && b ? (
+      </ScrollView>
+      {b ? (
         <Text style={styles.muted}>
-          EXP from calls settled this week · resets in {formatCountdown(b.weekEnds - Date.now() / 1000)}
+          {DESCRIBE[scope]}
+          {scope !== 'all' ? ` · resets in ${formatCountdown(b.weekEnds - now)}` : ''}
         </Text>
       ) : null}
-      {scope === 'verified' ? <Text style={styles.muted}>Wallets holding a Seeker Genesis Token</Text> : null}
       {b?.you ? (
         <Text style={styles.you}>
           You: #{b.you.rank} · {b.you.score} EXP
@@ -73,7 +85,9 @@ export function LeaderboardScreen() {
         <Text style={styles.muted}>
           {scope === 'verified'
             ? 'Only wallets holding a Seeker Genesis Token appear here. Check yours on the Me tab.'
-            : 'Make a call to get on this board.'}
+            : scope === 'trading'
+              ? 'Finish a Trading Duel to get on this board.'
+              : 'Play a round to get on this board.'}
         </Text>
       ) : null}
       {q.isLoading ? <ActivityIndicator color={theme.accent} /> : null}

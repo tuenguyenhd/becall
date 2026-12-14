@@ -210,7 +210,7 @@ app.post('/v1/warmup/answer', async (c) => {
 
 app.get('/v1/leaderboard', async (c) => {
   const q = c.req.query('scope')
-  const scope = q === 'week' || q === 'verified' ? q : 'all'
+  const scope = (['week', 'trading', 'prediction', 'verified', 'all'] as const).find((s) => s === q) ?? 'week'
   return c.json(await leaderboard(c.env, c.get('wallet'), scope))
 })
 
