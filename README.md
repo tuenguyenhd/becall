@@ -26,7 +26,7 @@ The app talks to the hosted backend; you need no keys to try it.
 |---|---|---|
 | **Trading Duel** | 5 min | 10,000 virtual USDC each, your coin plus SOL (or Random). Market orders of 25%, 50% or all. 0.1% fee per fill. Highest return wins; ties go to realized profit, then fewer fills. Both trade lists are revealed at the end. |
 | **AI Trader** | 5 min | A Claude model (Haiku) trades the other side through the same order path as a player, every 30 s, with one of three published styles. Its reasons are shown after the match. If it fails twice in a row, Gecko Bot takes over and the screen says so. |
-| **Quick round** | 5 min | SOL Up or Down. A new round every 5 minutes; everyone shares the same start and end price. +10 points and +20 EXP when right, streak bonuses at 3, 5 and 10. |
+| **Quick round** | 5 min | Up or Down on SOL, **SKR (the Seeker token)** or any trending coin that passes the duel checks. A new round every 5 minutes; everyone shares the same start and end price. +10 points and +20 EXP when right, streak bonuses at 3, 5 and 10. |
 | **Daily round** | 24 h | One trending Solana token a day. Your wallet signs the call as a memo on devnet. |
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
 | **Friends** | - | A social path: meet in a duel, both tap Connect, quick-chat with safe phrases, unlock text chat only if both agree, then rematch. Verified Seekers get their own board and full EXP from friend duels. |
@@ -35,7 +35,9 @@ The app talks to the hosted backend; you need no keys to try it.
 
 **Coins.** Any Solana coin can be picked if it passes CoinGecko checks: at least $100K liquidity, $50K 24-hour volume, 30 trades in the last hour, a pool older than 24 hours, top-10 holders under 60%, GT Score of 40 or more, no live mint or freeze authority, not a honeypot, not still on a bonding curve. Coins under $10M market cap are marked **LOW CAP** and pay +20% EXP for a win against a player.
 
-**Boards.** Overall, Trading, Prediction and Verified Seekers, weekly, plus all time.
+**Boards.** Overall, Trading, Prediction, Party (games) and Verified Seekers, weekly, plus all time.
+
+**Built for Seeker.** SKR, the Seeker token, is pinned next to SOL in the coin picker and Quick rounds, and is the answer to one question in every party-game round. Verified Seekers get their own board and full EXP from friend duels.
 
 ## Fair play: how the gaps work
 
@@ -85,7 +87,7 @@ The AI Trader calls `claude-haiku-5-5` through the Anthropic SDK, with a 4-secon
 
 ## Safety
 
-- No money, deposits or token stakes of any kind. Virtual USDC and EXP have no cash value. Not financial advice. BeCall is not affiliated with CoinGecko, Anthropic or the meme coin projects whose mascots appear as fighters.
+- No money, deposits or token stakes of any kind. Virtual USDC and EXP have no cash value. Not financial advice. BeCall is not affiliated with CoinGecko, Anthropic or the meme coin projects whose mascots appear as avatars.
 - Gecko Bot and the AI Trader are always labelled; neither pretends to be a player.
 - Ask Gecko and chat never ask for, and refuse to handle, seed phrases or private keys. Chat: connect only after a match, preset phrases by default, text only when both opt in. Report, block and delete are on every chat.
 
@@ -161,6 +163,6 @@ On-chain data provided by GeckoTerminal · Powered by [CoinGecko API](https://ww
 
 ## Credits
 
-- Fighters: mascots of Solana community meme coins (BONK, WIF, POPCAT, MEW and others), shown with their logos from CoinGecko. The logos belong to their projects.
+- Avatars: mascots of Solana community meme coins (BONK, WIF, POPCAT, MEW and others), shown with their logos from CoinGecko. The logos belong to their projects.
 - Fallback faces: [Open Peeps](https://www.openpeeps.com/) by Pablo Stanley (CC0), drawn on the phone with [DiceBear](https://www.dicebear.com/) (MIT).
-- Fight lettering: [Bangers](https://fonts.google.com/specimen/Bangers) by Vernon Adams (SIL Open Font License).
+- Comic lettering: [Bangers](https://fonts.google.com/specimen/Bangers) by Vernon Adams (SIL Open Font License).
