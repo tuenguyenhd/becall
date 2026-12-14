@@ -1,17 +1,35 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useQuery } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { StyleSheet, Text, View } from 'react-native'
+import { GeckoIcon } from '@/components/gecko-icon'
 import { Mood, PeepFace } from '@/components/peep-face'
 import { Fighter, getFighters } from '@/features/punch/punch-api'
 import { useSession } from '@/features/session/session-provider'
+
+// The last list seen, kept on the phone so faces stay the same offline.
+const KEY = 'becall.fighters.v1'
+type FightersData = Awaited<ReturnType<typeof getFighters>>
+let saved: FightersData | undefined
+void AsyncStorage.getItem(KEY)
+  .then((v) => {
+    if (v && !saved) saved = JSON.parse(v) as FightersData
+  })
+  .catch(() => undefined)
 
 export function useFighters() {
   const { token } = useSession()
   return useQuery({
     queryKey: ['fighters', token],
-    queryFn: () => getFighters(token!),
+    queryFn: async () => {
+      const r = await getFighters(token!)
+      saved = r
+      void AsyncStorage.setItem(KEY, JSON.stringify(r)).catch(() => undefined)
+      return r
+    },
     enabled: !!token,
     staleTime: 3_600_000,
+    placeholderData: () => saved,
   })
 }
 
@@ -41,6 +59,13 @@ export function FighterFace({
   mood?: Mood
 }) {
   const f = fighterFor(useFighters().data?.fighters, wallet, fighterId)
+  if (wallet === 'gecko-bot')
+    return (
+      <View style={[{ width: size, height: size, backgroundColor: '#1a2a12' }, styles.center]}>
+        <GeckoIcon size={size * 0.75} />
+        {mood === 'hurt' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#ff2a2a66' }]} /> : null}
+      </View>
+    )
   if (!f) return <PeepFace wallet={wallet} size={size} mood={mood} />
   return (
     <View style={{ width: size, height: size }}>
@@ -56,5 +81,6 @@ export function FighterFace({
 }
 
 const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
   ko: { backgroundColor: '#000a', alignItems: 'center', justifyContent: 'center' },
 })

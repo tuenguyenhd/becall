@@ -8,8 +8,8 @@ import { EXCLUDED_ADDRESSES, STABLE_SYMBOL } from './prompts'
 import { computeOutcome } from './settle'
 import { levelOf } from './users'
 
-export const PICK_SECONDS = 10
-export const PICK_GRACE = 3 // polling lag
+export const PICK_SECONDS = 12
+export const PICK_GRACE = 5 // polling lag and a slow phone; the app shows PICK_SECONDS
 export const DUEL_SECONDS = 180
 export const BOT_OFFER_AFTER = 60
 export const DUELS_PER_DAY = 10
@@ -149,7 +149,8 @@ async function activeDuel(env: Env, wallet: string) {
 async function duelsToday(env: Env, wallet: string) {
   const start = Date.parse(utcDay()) / 1000
   const r = await env.DB.prepare(
-    'SELECT COUNT(*) AS n FROM live_duels WHERE (wallet_a = ? OR wallet_b = ?) AND created_at >= ?',
+    // A no-contest (nobody picked) does not use up one of the day's duels.
+    "SELECT COUNT(*) AS n FROM live_duels WHERE (wallet_a = ? OR wallet_b = ?) AND created_at >= ? AND (winner IS NULL OR winner != 'void')",
   )
     .bind(wallet, wallet, start)
     .first<{ n: number }>()
@@ -254,9 +255,8 @@ export async function duelBot(env: Env, wallet: string) {
   if (!left.meta.changes) return status(env, wallet) // matched with a human in the meantime
   const list = await getDuelList(env)
   const tok = list.find((t) => t.address === q.token_pref) ?? list[Math.floor(Math.random() * list.length)]
-  const id = await createDuel(env, wallet, null, tok)
-  const side = await botPick(env, tok)
-  await env.DB.prepare('UPDATE live_duels SET side_b = ?, conf_b = 1 WHERE id = ?').bind(side, id).run()
+  // Gecko Bot takes the other side of the player's pick (set in pick()), so every bot duel has a winner.
+  await createDuel(env, wallet, null, tok)
   return status(env, wallet)
 }
 
@@ -271,6 +271,10 @@ export async function pick(env: Env, wallet: string, side: unknown, confidence: 
   await env.DB.prepare(`UPDATE live_duels SET side_${col} = ?, conf_${col} = ? WHERE id = ? AND side_${col} IS NULL`)
     .bind(side, conf, d.id)
     .run()
+  if (!d.wallet_b)
+    await env.DB.prepare('UPDATE live_duels SET side_b = ?, conf_b = 1 WHERE id = ? AND side_b IS NULL')
+      .bind(side === 'UP' ? 'DOWN' : 'UP', d.id)
+      .run()
   await advance(env, d.id, waitUntil)
   return status(env, wallet)
 }
@@ -489,7 +493,7 @@ async function duelView(env: Env, d: DuelRow, wallet: string) {
             level: opp.show_level ? levelOf(opp.exp) : null,
             verifiedSeeker: !!opp.show_level && opp.verified_seeker === 1,
           }
-        : { bot: true, name: 'Gecko Bot', rule: 'follows the last 15-minute move' },
+        : { bot: true, name: 'Gecko Bot', rule: 'always takes the other side' },
       pickDeadline: d.pick_deadline - PICK_GRACE,
       you: pickOf(d, me),
       // The opponent's pick stays hidden until both are locked (or picks close).

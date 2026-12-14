@@ -154,10 +154,18 @@ export function GeckoScreen() {
   )
 }
 
+/** Plain-text look for Gecko's markdown-ish replies: bullets as •, no ** or # markers. */
+export function tidy(text: string) {
+  return text
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^#+\s*/gm, '')
+}
+
 function Bubble({ text, mine }: { text: string; mine?: boolean }) {
   return (
     <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-      <Text style={[styles.text, mine && { color: theme.bg }]}>{text}</Text>
+      <Text style={[styles.text, mine && { color: theme.bg }]}>{mine ? text : tidy(text)}</Text>
     </View>
   )
 }

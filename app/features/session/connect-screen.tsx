@@ -33,6 +33,10 @@ export function ConnectScreen() {
       </Pressable>
       <Text style={styles.note}>One wallet approval. No transaction, nothing to pay.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Text style={[styles.note, { fontSize: 12, opacity: 0.8 }]}>
+        A free skill game: no money at stake, nothing to win or lose but EXP. Not financial advice. Not affiliated with
+        CoinGecko or the meme coin projects shown.
+      </Text>
     </View>
   )
 }

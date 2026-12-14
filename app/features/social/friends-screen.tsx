@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
 import { Image } from 'expo-image'
+import { GeckoIcon } from '@/components/gecko-icon'
 import { FighterFace, fighterFor, useFighters } from '@/features/punch/fighter-face'
 import { chooseFighter, punchChallenge } from '@/features/punch/punch-api'
 import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
@@ -75,6 +76,13 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
     >
       <Text style={styles.title}>Friends</Text>
       <FighterPicker />
+      <Pressable testID="spar-bot" onPress={() => router.push('/punch?bot=1')} style={styles.spar}>
+        <GeckoIcon size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sparTitle}>SPAR WITH GECKO BOT</Text>
+          <Text style={styles.muted}>30-second punch-off · block the wind-up, punch the opening</Text>
+        </View>
+      </Pressable>
       {invites.map((i) => (
         <View key={i.id} style={[styles.card, { borderColor: theme.accent }]}>
           <Text style={styles.name}>
@@ -109,7 +117,7 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
         </View>
       ) : (
         <>
-          <Text style={styles.muted}>Tap a face to challenge them to a punch-off 🥊</Text>
+          <Text style={styles.muted}>🥊 Tap a friend's face to challenge them</Text>
           <View style={[styles.card, { paddingVertical: 4 }]}>
             {list.map((c) => (
               <Row key={c.id} c={c} onFight={() => fight(c.id)} />
@@ -165,7 +173,7 @@ function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
   return (
     <Pressable
       testID={`chat-${c.player.wallet.slice(0, 4)}`}
-      onPress={() => router.push(`/chat/${c.id}`)}
+      onPress={() => router.navigate(`/chat/${c.id}`)}
       style={styles.item}
     >
       <Pressable
@@ -228,6 +236,17 @@ const styles = StyleSheet.create({
   pick: { alignItems: 'center', gap: 4, padding: 4, borderRadius: 14, borderWidth: 3, borderColor: 'transparent' },
   pickImg: { width: 52, height: 52, borderRadius: 26 },
   pickText: { color: theme.text, fontSize: 12, fontWeight: '800' },
+  spar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: theme.radius,
+    borderWidth: 2,
+    borderColor: theme.hot,
+    backgroundColor: '#2a0f1e',
+  },
+  sparTitle: { color: theme.text, fontFamily: theme.comic, fontSize: 24, letterSpacing: 1 },
   faceClip: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden' },
   faceTag: { position: 'absolute', right: -6, bottom: -6, fontSize: 18 },
   name: { color: theme.text, fontSize: 17, fontWeight: '800' },

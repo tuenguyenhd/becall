@@ -30,10 +30,11 @@ The app talks to the hosted backend; you need no keys to try it.
 | **Big Move** | 1 h | Opens when a token moves sharply. Chase it or fade it. |
 | **Ask Gecko** | - | Ask about any Solana token. Answers use live CoinGecko data and show price cards and charts. Information, not advice. |
 | **Friends** | - | Connect with players you were matched against, send quick-chat phrases, challenge them to a duel. Text chat only after both players opt in. |
+| **Punch-off** | 30 s | Tap a friend's face to challenge them to a boxing mini-game: block the wind-up, punch the opening. Both phones play the same round from the same bell and see each other's health drop live; the server keeps score. Playing alone? Spar with Gecko Bot. Fight as a Solana meme mascot (BONK, WIF, POPCAT…). |
 
 **Scoring.** A right call earns about +100 EXP × confidence on the Daily Call, more (up to 3×) when most players picked the other side and less (down to 0.6×) when you followed the crowd. A wrong call costs −40 / −160 / −360 at 1x / 2x / 3x, so 3x only pays if you are right more often than not. Big Move pays 0.4× and Lightning and duels 0.2× of those amounts. Beating an opponent who picked the other side adds +50 for a player or +20 for Gecko Bot. Moves under 0.05% are a push. The full rules are in the app under **Calls › How scoring works**.
 
-**Gecko Bot** is always labelled as a bot and picks by one published rule: it follows the token's last 15-minute move. It never pretends to be a player.
+**Gecko Bot** is always labelled as a bot and picks by published rules: in a duel it always takes the other side of your pick, so every bot duel has a winner; on Lightning calls it follows the token's last 15-minute move. It never pretends to be a player.
 
 ## How CoinGecko API is used
 
@@ -62,7 +63,7 @@ CoinGecko data is the game board: it picks the token, fills every card, settles 
 
 ## Fair play and safety
 
-- No money, deposits or token stakes of any kind. EXP has no cash value.
+- No money, deposits or token stakes of any kind. EXP has no cash value. Not financial advice. BeCall is not affiliated with CoinGecko or with the meme coin projects whose mascots appear as fighters.
 - Opening and closing prices come from the server, never from the app. Duel picks stay hidden until both are locked.
 - Daily limits (5 Lightning calls, 10 duels, 10 Gecko questions), no EXP for an opponent who does not pick, and no opponent bonus after 3 duels with the same player in a day.
 - Ask Gecko answers with data and says "information, not advice". It never asks for, and refuses to handle, seed phrases or private keys.
@@ -107,7 +108,6 @@ For development, `npm run android` builds a dev client and starts Metro. `npm te
 ## Roadmap
 
 - Sponsor-funded prizes for the weekly board.
-- A no-loss prize pool, where deposits earn yield and only the yield is paid out as prizes, subject to legal review.
 - Instant news calls from CoinGecko webhooks.
 - Push-style duel updates, friend lobbies and best-of-three duels.
 - Clan battles on market events, private friend groups, duo streaks and a home-screen widget.

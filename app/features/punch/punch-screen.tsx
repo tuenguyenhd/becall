@@ -17,7 +17,7 @@ import { theme } from '@/constants/theme'
 import { Mood } from '@/components/peep-face'
 import { FighterFace } from '@/features/punch/fighter-face'
 import { Burst, Pop, useShake } from '@/features/duel/fight'
-import { PunchFight, punchChallenge, punchCurrent, punchProgress } from '@/features/punch/punch-api'
+import { PunchFight, punchBot, punchChallenge, punchCurrent, punchProgress } from '@/features/punch/punch-api'
 import { useSession } from '@/features/session/session-provider'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatError } from '@/utils/format-error'
@@ -29,14 +29,27 @@ type Mark = 'blocked' | 'taken' | 'landed' | 'missed'
  * block each wind-up, punch each opening. Counts go to the server every second, so each side sees
  * the other's health drop as they fight.
  */
-export function PunchScreen({ connectionId }: { connectionId?: string }) {
+export function PunchScreen({ connectionId, bot }: { connectionId?: string; bot?: boolean }) {
   const { token, profile } = useSession()
   const insets = useSafeAreaInsets()
   const [fight, setFight] = useState<PunchFight | null>(null)
+  const [botError, setBotError] = useState<string | null>(null)
+  // Sparring with Gecko Bot starts at once; a friend fight waits for them to accept.
+  const spar = () => {
+    setBotError(null)
+    setFight(null)
+    punchBot(token!)
+      .then(setFight)
+      .catch((e) => setBotError(formatError(e)))
+  }
+  useEffect(() => {
+    if (bot && token) spar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bot, token])
   const current = useQuery({
     queryKey: ['punch', token],
     queryFn: () => punchCurrent(token!),
-    enabled: !!token && !fight,
+    enabled: !!token && !fight && !bot,
     refetchInterval: 1500,
   })
   useEffect(() => {
@@ -44,7 +57,13 @@ export function PunchScreen({ connectionId }: { connectionId?: string }) {
   }, [current.data, fight])
 
   const body = fight ? (
-    <Ring key={fight.id} initial={fight} myWallet={profile?.wallet ?? ''} connectionId={connectionId} />
+    <Ring
+      key={fight.id}
+      initial={fight}
+      myWallet={profile?.wallet ?? ''}
+      connectionId={connectionId}
+      onSpar={bot ? spar : undefined}
+    />
   ) : (
     <View style={styles.center}>
       <Text style={styles.bigFace}>🥊</Text>
@@ -55,9 +74,11 @@ export function PunchScreen({ connectionId }: { connectionId?: string }) {
           </Text>
           <Text style={styles.muted}>They see your challenge in Friends. It lasts 10 minutes.</Text>
         </>
+      ) : botError ? (
+        <Text style={styles.title}>{botError}</Text>
       ) : (
         <Text style={styles.title}>
-          {current.isLoading || connectionId ? 'Getting the ring ready…' : 'No fight right now.'}
+          {current.isLoading || connectionId || bot ? 'Getting the ring ready…' : 'No fight right now.'}
         </Text>
       )}
       <Pressable onPress={() => router.back()} style={styles.ghost}>
@@ -68,7 +89,17 @@ export function PunchScreen({ connectionId }: { connectionId?: string }) {
   return <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>{body}</View>
 }
 
-function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWallet: string; connectionId?: string }) {
+function Ring({
+  initial,
+  myWallet,
+  connectionId,
+  onSpar,
+}: {
+  initial: PunchFight
+  myWallet: string
+  connectionId?: string
+  onSpar?: () => void
+}) {
   const { token } = useSession()
   const qc = useQueryClient()
   const [f, setF] = useState(initial)
@@ -281,7 +312,9 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
             <Text style={styles.rule}>Each hit −{dmg} HP · 30 seconds · same round for both of you</Text>
           </View>
         ) : null}
-        {phase === 'post' ? <Result f={f} oppName={oppName} counts={counts} connectionId={connectionId} /> : null}
+        {phase === 'post' ? (
+          <Result f={f} oppName={oppName} counts={counts} connectionId={connectionId} onSpar={onSpar} />
+        ) : null}
       </View>
       {error ? <Text style={[styles.muted, { color: theme.danger }]}>{error}</Text> : null}
 
@@ -313,11 +346,13 @@ function Result({
   oppName,
   counts,
   connectionId,
+  onSpar,
 }: {
   f: PunchFight
   oppName: string
   counts: { landed: number; blocked: number }
   connectionId?: string
+  onSpar?: () => void
 }) {
   const { token } = useSession()
   const qc = useQueryClient()
@@ -342,7 +377,7 @@ function Result({
         <Text style={styles.title}>Waiting for {oppName}&apos;s last punches…</Text>
       )}
       <Text style={styles.hpScore}>
-        {f.you.hp} – {f.them.hp}
+        {f.you.hp} HP – {f.them.hp} HP
       </Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Text style={styles.pill}>👊 {counts.landed} landed</Text>
@@ -351,6 +386,11 @@ function Result({
       {f.expDelta ? <Text style={[styles.title, { color: theme.accent }]}>+{f.expDelta} EXP</Text> : null}
       {note ? <Text style={styles.muted}>{note}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+        {onSpar && f.outcome ? (
+          <Pressable onPress={onSpar} style={[styles.cta, { flex: 1 }]}>
+            <Text style={styles.ctaText}>AGAIN</Text>
+          </Pressable>
+        ) : null}
         {connectionId && f.outcome ? (
           <Pressable
             disabled={busy}
@@ -554,7 +594,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   koTitle: { color: theme.text, fontSize: 36, fontFamily: theme.comic, letterSpacing: 1, textAlign: 'center' },
-  hpScore: { color: theme.text, fontSize: 48, fontFamily: theme.comic },
+  hpScore: { color: theme.text, fontSize: 40, fontFamily: theme.comic },
   pill: {
     color: theme.text,
     backgroundColor: theme.card,

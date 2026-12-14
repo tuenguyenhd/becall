@@ -70,7 +70,11 @@ export function LeaderboardScreen() {
           You: #{b.you.rank} · {b.you.score} EXP
         </Text>
       ) : b ? (
-        <Text style={styles.muted}>Make a call to get on this board.</Text>
+        <Text style={styles.muted}>
+          {scope === 'verified'
+            ? 'Only wallets holding a Seeker Genesis Token appear here. Check yours on the Me tab.'
+            : 'Make a call to get on this board.'}
+        </Text>
       ) : null}
       {q.isLoading ? <ActivityIndicator color={theme.accent} /> : null}
       {q.isError && !b ? <Text style={{ color: theme.danger }}>{formatError(q.error)} Pull down to retry.</Text> : null}

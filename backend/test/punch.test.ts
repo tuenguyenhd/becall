@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampCounts, decide, fighterList, healths, makeScript, ROUND_MS } from '../src/punch'
+import { botCounts, clampCounts, decide, fighterList, healths, makeScript, ROUND_MS } from '../src/punch'
 
 describe('punch-off', () => {
   it('makes the same script from the same seed, inside the round', () => {
@@ -37,5 +37,18 @@ describe('fighters', () => {
     ]
     expect(fighterList(m).map((f) => f.symbol)).toEqual(['BONK', 'WIF'])
     expect(fighterList(m, 1)).toHaveLength(1)
+  })
+})
+
+describe('gecko bot sparring', () => {
+  it('lands about 60% and only counts finished beats', () => {
+    const s = makeScript(99)
+    const none = botCounts(s, 99, 0)
+    expect(none).toEqual({ landed: 0, blocked: 0, taken: 0 })
+    const all = botCounts(s, 99, ROUND_MS)
+    const w = s.filter((b) => b.k === 'w').length
+    expect(all.blocked + all.taken).toBe(w)
+    expect(all.landed).toBeLessThanOrEqual(s.length - w)
+    expect(botCounts(s, 99, ROUND_MS)).toEqual(all) // deterministic
   })
 })

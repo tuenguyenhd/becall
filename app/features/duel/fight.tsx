@@ -70,7 +70,7 @@ export function FightHud({
     last.current = { you: youHp, them: themHp }
     if (youHp < prev.you) {
       youShake.go()
-      setHit({ on: 'you', word: pick(['BONK!', 'OOF!', 'REKT?', 'OUCH!']), key: Date.now() })
+      setHit({ on: 'you', word: pick(['BONK!', 'OOF!', 'THWACK!', 'OUCH!']), key: Date.now() })
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
     } else if (themHp < prev.them) {
       themShake.go()
@@ -163,16 +163,26 @@ export function koCopy(d: DuelView) {
   const exp = d.expDelta ?? 0
   switch (d.outcome) {
     case 'win':
-      return { kicker: 'K.O.', title: `YOU REKT ${opp}`, sub: 'GG EZ. Called it.', color: theme.accent }
+      return { kicker: 'K.O.', title: `YOU BEAT ${opp}`, sub: 'GG. You called it.', color: theme.accent }
     case 'loss':
-      return { kicker: 'K.O.', title: `${opp} REKT YOU`, sub: 'NGMI… this time. Run it back?', color: theme.danger }
+      return {
+        kicker: 'K.O.',
+        title: `${opp} WINS THIS ONE`,
+        sub: 'The price went their way. Run it back?',
+        color: theme.danger,
+      }
     case 'void':
-      return { kicker: 'NO CONTEST', title: 'NOBODY SHOWED UP', sub: 'No picks, no fight.', color: theme.muted }
+      return {
+        kicker: 'NO CONTEST',
+        title: 'NO CONTEST',
+        sub: 'Nobody picked in time. This one does not count toward today.',
+        color: theme.muted,
+      }
     default:
       return exp > 0
         ? { kicker: 'DRAW', title: 'BOTH CALLED IT', sub: 'WAGMI. Same side, both paid.', color: theme.up }
         : exp < 0
-          ? { kicker: 'DOUBLE K.O.', title: 'BOTH GOT REKT', sub: 'Same side, both wrong.', color: theme.down }
+          ? { kicker: 'DOUBLE K.O.', title: 'BOTH WRONG', sub: 'Same side, both wrong.', color: theme.down }
           : { kicker: 'DRAW', title: 'NO BLOOD', sub: 'Price barely moved. Crab market.', color: theme.muted }
   }
 }

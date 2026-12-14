@@ -51,8 +51,8 @@ const PAGES: Page[] = [
       {
         icon: 'sword-cross',
         color: theme.accent,
-        title: 'Quick Duel · 3 min',
-        text: 'Up or Down against another player. Gecko Bot steps in if nobody is around.',
+        title: 'The Pit · 3 min',
+        text: 'Up or Down against a player or Gecko Bot. Then settle it with friends in a 30-second punch-off.',
       },
       {
         icon: 'rocket-launch',

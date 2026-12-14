@@ -66,11 +66,11 @@ export function DuelScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
-      <Text style={styles.brand}>THE PIT 🥊</Text>
+      <Text style={styles.brand}>QUICK DUEL</Text>
       {state === 'idle' ? (
         <>
-          <Text style={styles.text}>1v1 · 3 minutes · pump or dump. Loser gets rekt.</Text>
-          <Text style={styles.label}>Pick your arena</Text>
+          <Text style={styles.text}>1v1 · 3 minutes · up or down. The real price decides.</Text>
+          <Text style={styles.label}>Pick a token</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {[{ address: 'any', symbol: 'Any', imageUrl: null }, ...(tokens.data?.tokens ?? [])].map((t) => (
               <Pressable
@@ -92,18 +92,18 @@ export function DuelScreen() {
             }}
             style={[styles.primary, (busy || (s?.duelsLeft ?? 1) <= 0) && { opacity: 0.5 }]}
           >
-            <Text style={styles.primaryText}>FIND A FIGHT 🥊</Text>
+            <Text style={styles.primaryText}>{busy ? 'Finding an opponent…' : 'FIND AN OPPONENT'}</Text>
           </Pressable>
           <Text style={styles.muted}>
             {s
-              ? `${s.playersReady ? `${s.playersReady} waiting now` : 'Pit is empty: Gecko Bot will fight you'} · ${s.duelsLeft} fights left today`
+              ? `${s.playersReady ? `${s.playersReady} waiting now` : 'Nobody waiting: Gecko Bot will play you'} · ${s.duelsLeft} duels left today`
               : ' '}
           </Text>
           <View style={styles.how}>
-            <Text style={styles.howTitle}>Rules of the pit</Text>
+            <Text style={styles.howTitle}>How a duel works</Text>
             {[
-              ['1', 'Find a fight. You get a real player; Gecko Bot steps in after a minute.'],
-              ['2', 'Pump or dump in 10 seconds. Hold to go 2x or 3x. Picks stay hidden until both lock.'],
+              ['1', 'Find an opponent. You get a real player, or Gecko Bot if nobody is around.'],
+              ['2', 'Pick Up or Down in 12 seconds. Hold to go 2x or 3x. Gecko Bot always takes the other side.'],
               [
                 '3',
                 `Every tick against your pick costs HP (${KO_PCT}% = K.O.). After 3 minutes the real price decides. Beating a player pays more than beating the bot.`,
@@ -140,7 +140,7 @@ export function DuelScreen() {
           onDone={() => setDismissed(s.duel!.id)}
         />
       ) : null}
-      {error ? <Text style={styles.danger}>{error}</Text> : null}
+      {error && state !== 'settled' ? <Text style={styles.danger}>{error}</Text> : null}
     </ScrollView>
   )
 }
@@ -161,7 +161,7 @@ function Waiting({
   const waited = Math.max(0, Math.floor(now - started / 1000))
   return (
     <View style={[styles.card, { alignItems: 'center' }]}>
-      <Text style={styles.big}>Looking for a victim…</Text>
+      <Text style={styles.big}>Looking for an opponent…</Text>
       <Text style={styles.timer}>
         {Math.floor(waited / 60)}:{String(waited % 60).padStart(2, '0')}
       </Text>
@@ -172,15 +172,19 @@ function Waiting({
       </Text>
       {s.botOffer ? (
         <>
-          <Text style={[styles.text, { textAlign: 'center' }]}>Nobody else in the pit. Scared money?</Text>
+          <Text style={[styles.text, { textAlign: 'center' }]}>Nobody else is waiting right now.</Text>
           <Pressable
             testID="duel-bot"
             disabled={busy}
             onPress={onBot}
-            style={[styles.primary, { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: 8 }]}
+            style={[
+              styles.primary,
+              { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: 8 },
+              busy && { opacity: 0.6 },
+            ]}
           >
             <GeckoIcon size={24} color={theme.bg} />
-            <Text style={styles.primaryText}>FIGHT GECKO BOT</Text>
+            <Text style={styles.primaryText}>{busy ? 'Getting in the ring…' : 'FIGHT GECKO BOT'}</Text>
           </Pressable>
         </>
       ) : null}
@@ -209,6 +213,18 @@ function DuelPanel({
 }) {
   const now = useNow()
   const queryClient = useQueryClient()
+  // Shown at once while the pick is sent, so a tap never looks ignored.
+  const [sent, setSent] = useState<{ side: 'UP' | 'DOWN'; c: number } | null>(null)
+  const pickNow = (side: 'UP' | 'DOWN', c: number) => {
+    setSent({ side, c })
+    onPick(side, c)
+  }
+  // If the server never confirms (network), give the buttons back after a few seconds.
+  useEffect(() => {
+    if (!sent || d.you.side) return
+    const id = setTimeout(() => setSent(null), 5000)
+    return () => clearTimeout(id)
+  }, [sent, d.you.side])
   const lastOutcome = useRef<string | null>(null)
   useEffect(() => {
     if (d.outcome && lastOutcome.current !== d.outcome) {
@@ -246,29 +262,35 @@ function DuelPanel({
   )
 
   if (state === 'picking') {
+    const mine = d.you.side ? { side: d.you.side, c: d.you.confidence ?? 1 } : sent
     return (
       <View style={[styles.card, styles.arena]}>
         <FightHud d={d} myWallet={myWallet} move={0} timer={timer} label="PICK" />
         {token}
-        {d.you.side ? (
+        {mine ? (
           <>
-            <Pop
-              color={sideColor(d.you.side)}
-            >{`${d.you.side === 'UP' ? '▲ PUMP' : '▼ DUMP'} ${d.you.confidence}x`}</Pop>
+            <Pop color={sideColor(mine.side)}>{`${mine.side === 'UP' ? '▲ UP' : '▼ DOWN'} ${mine.c}x`}</Pop>
             <Text style={[styles.muted, { textAlign: 'center' }]}>
-              {d.them.locked ? 'They locked in. Revealing…' : 'They are sweating over their pick…'}
+              {!d.you.side
+                ? 'Locking in…'
+                : d.opponent.bot
+                  ? 'Gecko Bot takes the other side. Bell rings in a second…'
+                  : d.them.locked
+                    ? 'They locked in. Revealing…'
+                    : 'Waiting for their pick…'}
             </Text>
           </>
         ) : (
           <>
             <Pop>FIGHT!</Pop>
-            <Text style={styles.question}>${d.symbol} in 3 minutes: pump or dump?</Text>
+            <Text style={styles.question}>${d.symbol} in 3 minutes: up or down?</Text>
             <View style={styles.buttons}>
-              <HoldButton testID="duel-up" label="▲ PUMP" color={theme.up} onCommit={(c) => onPick('UP', c)} />
-              <HoldButton testID="duel-down" label="▼ DUMP" color={theme.down} onCommit={(c) => onPick('DOWN', c)} />
+              <HoldButton testID="duel-up" label="▲ UP" color={theme.up} onCommit={(c) => pickNow('UP', c)} />
+              <HoldButton testID="duel-down" label="▼ DOWN" color={theme.down} onCommit={(c) => pickNow('DOWN', c)} />
             </View>
             <Text style={[styles.muted, { textAlign: 'center' }]}>
-              Tap for 1x. Hold for 2x or 3x if you are feeling degen. Picks are blind.
+              Tap for 1x. Hold for 2x or 3x.{' '}
+              {d.opponent.bot ? 'Gecko Bot always takes the other side.' : 'Picks stay hidden until both lock.'}
             </Text>
           </>
         )}
@@ -285,7 +307,7 @@ function DuelPanel({
         <Text style={styles.text}>
           {d.you.side ? (
             <Text style={{ color: sideColor(d.you.side), fontWeight: '900' }}>
-              {d.you.side === 'UP' ? '▲ PUMP' : '▼ DUMP'} {d.you.confidence}x
+              {d.you.side === 'UP' ? '▲ UP' : '▼ DOWN'} {d.you.confidence}x
             </Text>
           ) : (
             'no pick'
@@ -294,7 +316,7 @@ function DuelPanel({
         <Text style={styles.text}>
           {themSide ? (
             <Text style={{ color: sideColor(themSide), fontWeight: '900' }}>
-              {themSide === 'UP' ? '▲ PUMP' : '▼ DUMP'} {d.them.confidence}x
+              {themSide === 'UP' ? '▲ UP' : '▼ DOWN'} {d.them.confidence}x
             </Text>
           ) : (
             'no pick'
@@ -305,7 +327,9 @@ function DuelPanel({
         <Text style={[styles.muted, { textAlign: 'center' }]}>Same pick: you both bleed or both win.</Text>
       ) : null}
       <Text style={[styles.muted, { textAlign: 'center' }]}>
-        {formatPrice(d.p0 ?? 0)} → {p ? formatPrice(p) : '–'} · {KO_PCT}% against you = K.O.
+        {d.p0
+          ? `${formatPrice(d.p0)} → ${p ? formatPrice(p) : '–'} · health drops as the price goes against your pick`
+          : 'The fight never started, so no price was taken.'}
       </Text>
       {ko ? (
         <View style={[styles.koBand, { borderColor: ko.color }]}>
@@ -327,11 +351,11 @@ function DuelPanel({
           <View style={styles.buttons}>
             <Pressable testID="duel-again" onPress={onAgain} style={[styles.primary, { flex: 1 }]}>
               <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit>
-                RUN IT BACK
+                PLAY AGAIN
               </Text>
             </Pressable>
             <Pressable onPress={onDone} style={[styles.secondary, { flex: 1 }]}>
-              <Text style={styles.secondaryText}>Touch grass</Text>
+              <Text style={styles.secondaryText}>Done</Text>
             </Pressable>
           </View>
         </>

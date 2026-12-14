@@ -14,6 +14,10 @@ export const LEAD_MS = 6_000 // accept -> first bell, so both phones can load an
 export const DAMAGE = 10
 const GRACE_S = 25 // a phone that stops reporting is scored on what it sent
 export const WIN_EXP = 20
+export const BOT = 'gecko-bot' // wallet_b of a sparring round against Gecko Bot
+export const BOT_WIN_EXP = 8
+export const BOT_ROUNDS_PER_DAY = 10
+const BOT_SKILL = 0.6
 export const DRAW_EXP = 5
 
 export type Beat = { t: number; k: 'w' | 'o'; d: number } // ms from the bell; wind-up or opening; window ms
@@ -39,6 +43,18 @@ export function makeScript(seed: number): Beat[] {
     t += d + Math.round(450 + rnd() * 700 - late * 250)
   }
   return out
+}
+
+/** Pure: Gecko Bot's counts after `elapsedMs`, decided per beat from the seed (it lands about 60%). */
+export function botCounts(script: Beat[], seed: number, elapsedMs: number) {
+  const c = { landed: 0, blocked: 0, taken: 0 }
+  script.forEach((b, i) => {
+    if (b.t + b.d > elapsedMs) return
+    const ok = ((seed * 7919 + i * 104729) % 1000) / 1000 < BOT_SKILL
+    if (b.k === 'w') ok ? c.blocked++ : c.taken++
+    else if (ok) c.landed++
+  })
+  return c
 }
 
 interface Row {
@@ -98,29 +114,46 @@ export async function startPunch(env: Env, a: string, b: string) {
   return id
 }
 
-async function settle(env: Env, r: Row) {
-  if (r.winner) return r
+/** For a bot round, fill Gecko Bot's side from the clock. */
+function withBot(r: Row): Row {
+  if (r.wallet_b !== BOT || r.winner) return r
+  const el = Math.min(nowMs() - r.start_at, ROUND_MS)
+  const c = botCounts(makeScript(r.seed), r.seed, el)
+  return { ...r, landed_b: c.landed, blocked_b: c.blocked, taken_b: c.taken, final_b: el >= ROUND_MS ? 1 : 0 }
+}
+
+async function settle(env: Env, raw: Row) {
+  if (raw.winner) return raw
+  const r = withBot(raw)
   const over = nowMs() > r.start_at + ROUND_MS + GRACE_S * 1000
   if (!(r.final_a && r.final_b) && !over) return r
   const w = decide(r)
-  const claimed = await env.DB.prepare('UPDATE punch_matches SET winner = ? WHERE id = ? AND winner IS NULL')
-    .bind(w, r.id)
+  const claimed = await env.DB.prepare(
+    'UPDATE punch_matches SET winner = ?, landed_b = ?, blocked_b = ?, taken_b = ?, final_b = 1 WHERE id = ? AND winner IS NULL',
+  )
+    .bind(w, r.landed_b, r.blocked_b, r.taken_b, r.id)
     .run()
   if (claimed.meta.changes) {
     const award = (wallet: string, n: number) =>
       env.DB.prepare('UPDATE users SET exp = exp + ? WHERE wallet = ?').bind(n, wallet)
-    await env.DB.batch(
-      w === 'draw'
-        ? [award(r.wallet_a, DRAW_EXP), award(r.wallet_b, DRAW_EXP)]
-        : [award(w === 'a' ? r.wallet_a : r.wallet_b, WIN_EXP)],
-    )
+    const awards =
+      r.wallet_b === BOT
+        ? w === 'a'
+          ? [award(r.wallet_a, BOT_WIN_EXP)]
+          : []
+        : w === 'draw'
+          ? [award(r.wallet_a, DRAW_EXP), award(r.wallet_b, DRAW_EXP)]
+          : [award(w === 'a' ? r.wallet_a : r.wallet_b, WIN_EXP)]
+    if (awards.length) await env.DB.batch(awards) // D1 rejects an empty batch (bot won: nobody earns EXP)
   }
   return { ...r, winner: w }
 }
 
 const PLAYER = 'SELECT wallet, handle, punch_fighter FROM users WHERE wallet = ?'
 
-async function view(env: Env, r: Row, wallet: string) {
+async function view(env: Env, raw: Row, wallet: string) {
+  const r = withBot(raw)
+  const bot = r.wallet_b === BOT
   const me = r.wallet_a === wallet ? 'a' : 'b'
   const them = me === 'a' ? 'b' : 'a'
   const h = healths(r)
@@ -141,12 +174,24 @@ async function view(env: Env, r: Row, wallet: string) {
     roundMs: ROUND_MS,
     damage: DAMAGE,
     script: makeScript(r.seed),
-    opponent: { wallet: other?.wallet ?? '', handle: other?.handle ?? null, fighter: other?.punch_fighter ?? null },
+    opponent: bot
+      ? { wallet: BOT, handle: 'Gecko Bot', fighter: null, bot: true }
+      : { wallet: other?.wallet ?? '', handle: other?.handle ?? null, fighter: other?.punch_fighter ?? null, bot: false },
     myFighter: self?.punch_fighter ?? null,
     you: side(me),
     them: side(them),
     outcome: r.winner ? (r.winner === 'draw' ? 'draw' : r.winner === me ? 'win' : 'loss') : null,
-    expDelta: r.winner ? (r.winner === 'draw' ? DRAW_EXP : r.winner === me ? WIN_EXP : 0) : null,
+    expDelta: r.winner
+      ? bot
+        ? r.winner === 'a'
+          ? BOT_WIN_EXP
+          : 0
+        : r.winner === 'draw'
+          ? DRAW_EXP
+          : r.winner === me
+            ? WIN_EXP
+            : 0
+      : null,
   }
 }
 
@@ -256,4 +301,21 @@ export async function chooseFighter(env: Env, wallet: string, id: unknown) {
   if (typeof id !== 'string' || !fighters.some((f) => f.id === id)) throw new SocialError(400, 'Pick one of the fighters.')
   await env.DB.prepare('UPDATE users SET punch_fighter = ? WHERE wallet = ?').bind(id, wallet).run()
   return { fighters, mine: id }
+}
+
+/** A sparring round against Gecko Bot, for players with no friends online. Starts at once. */
+export async function punchBot(env: Env, wallet: string) {
+  const t = Math.floor(nowMs() / 1000)
+  const live = await env.DB.prepare(
+    'SELECT id FROM punch_matches WHERE (wallet_a = ? OR wallet_b = ?) AND winner IS NULL AND created_at > ?',
+  )
+    .bind(wallet, wallet, t - 90)
+    .first()
+  if (live) throw new SocialError(409, 'You are already in a fight.')
+  const today = await env.DB.prepare('SELECT COUNT(*) AS n FROM punch_matches WHERE wallet_a = ? AND wallet_b = ? AND created_at > ?')
+    .bind(wallet, BOT, t - 86_400)
+    .first<{ n: number }>()
+  if ((today?.n ?? 0) >= BOT_ROUNDS_PER_DAY) throw new SocialError(429, `That's ${BOT_ROUNDS_PER_DAY} sparring rounds today. Challenge a friend!`)
+  const id = await startPunch(env, wallet, BOT)
+  return punchView(env, wallet, id)
 }

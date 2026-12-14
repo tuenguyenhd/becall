@@ -334,6 +334,7 @@ app.post('/v1/punch/fighter', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => punch.chooseFighter(c.env, c.get('wallet'), b.id))
 })
+app.post('/v1/punch/bot', (c) => socialRoute(c, () => punch.punchBot(c.env, c.get('wallet'))))
 app.get('/v1/punch/current', (c) => socialRoute(c, () => punch.punchCurrent(c.env, c.get('wallet'))))
 app.get('/v1/punch/:id', (c) => socialRoute(c, () => punch.punchView(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/punch/:id/progress', async (c) => {

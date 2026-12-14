@@ -15,7 +15,7 @@ export interface PunchFight {
   roundMs: number
   damage: number
   script: Beat[]
-  opponent: { wallet: string; handle: string | null; fighter: string | null }
+  opponent: { wallet: string; handle: string | null; fighter: string | null; bot?: boolean }
   myFighter: string | null
   you: PunchSide
   them: PunchSide
@@ -29,6 +29,7 @@ export interface PunchCurrent {
 
 export const punchChallenge = (token: string, connectionId: string) =>
   api<{ ok: true }>(`/v1/connections/${connectionId}/punch`, { token, body: {} })
+export const punchBot = (token: string) => api<PunchFight>('/v1/punch/bot', { token, body: {} })
 export const punchCurrent = (token: string) => api<PunchCurrent>('/v1/punch/current', { token })
 export const punchProgress = (
   token: string,
