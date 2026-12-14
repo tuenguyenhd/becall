@@ -1,0 +1,18 @@
+1	1.92s	Crypto has charts, not friends.
+	heard: Crypto has charts, not friends.
+2	5.12s	BeCall is a social game for Solana Seeker. Shake your phone, and you meet a trader who is shaking too.
+	heard: B Call is a social game for Solana Seeker. Shake your phone, and you meet a trader who is shaking too.
+3	5.12s	You see their card: a headline, badges, and their top three coins, priced live by CoinGecko.
+	heard: You see their card, a headline badges, and their top three coins priced live by CoinGecko.
+4	5.92s	Nobody connects by accident. You both sign with your wallet, Seed Vault on a Seeker, and the proof goes on Solana.
+	heard: Nobody connects by accident, you both sign with your wallet, seed vault on a seeker, and the proof goes on Solana.
+5	5.92s	Dress up your card with headlines and badges you earn by playing. Seeker and SKR holders get theirs free.
+	heard: Dress up your card with headlines and badges you earn by playing. Seeker and SKR holders get theirs free.
+9	5.76s	Want a rivalry? A five minute Trading Duel: ten thousand play dollars, the same coins, live prices.
+	heard: Want a rivalry? A five-minute trading duel? 10,000 play dollars, the same coins, live prices.
+13	4.16s	Chat is safe from the start. Text opens only when you both sign.
+	heard: Chat is safe from the start text opens only when you both sign
+14	4.64s	Verified Seekers get their own board, and SKR is in every quiz round.
+	heard: Verified seekers get their own board, and SKR is in every quiz round.
+16	4.00s	BeCall. Meet on a shake. Play on CoinGecko. Prove every handshake on Solana.
+	heard: Beacal, meet on a shake, play on CoinGecko, prove every handshake on Solana.

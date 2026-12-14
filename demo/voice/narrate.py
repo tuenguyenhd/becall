@@ -19,7 +19,7 @@ SCRIPT = 'v3'
 OUT = os.path.join(HERE, 'lines')
 MODEL = 'mlx-community/VoxCPM2-8bit'
 # Spoken forms for words a model tends to misread.
-SAY = {'BeCall': 'Bee-Call', 'CoinGecko': 'Coin Gecko', 'SOL': 'Sol', 'devnet': 'dev-net', 'AI': 'A.I.'}
+SAY = {'SKR': 'S K R', 'BeCall': 'Bee-Call', 'CoinGecko': 'Coin Gecko', 'SOL': 'Sol', 'devnet': 'dev-net', 'AI': 'A.I.'}
 
 
 def script_lines():

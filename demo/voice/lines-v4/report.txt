@@ -1,0 +1,32 @@
+3	4.32s	This is BeCall. A social trading arena on Solana Mobile, and CoinGecko is the referee.
+	heard: This is B-Call, a social trading arena on Solana Mobile, and CoinGecko is the referee.
+4	4.16s	Find a match, or play the AI Trader. That's Claude, on the same rules as you.
+	heard: Find a match or play the AI trader, that's Claude, on the same rules as you.
+5	6.40s	Orders fill at the price one minute after you tap, and trades stay hidden until the bell. Nobody can peek.
+	heard: Orders fill at the price one minute after you tap, and trades stay hidden until the bell. Nobody can peek.
+6	3.84s	Best return wins, and the result goes on Solana where anyone can check it.
+	heard: Best return wins, and the result goes on Solana where anyone can check it.
+7	3.68s	Then it gets social. Beat someone good? You both tap connect.
+	heard: then it gets social, beat someone good, you both tap connect.
+8	6.72s	Your social path starts with safe quick chat. Keep playing together and unlock text chat, only if you both agree.
+	heard: Your social path starts with safe quick chat. Keep playing together and unlock text chat only if you both agree.
+9	6.40s	Your friends list is your arena. Rematch the trade, or settle it in a thirty-second punch-off as your favourite Solana meme.
+	heard: Your friend's list is your arena. Rematch the trade, or settle it in a 30-second punch-off as your favorite Solana meme.
+10	8.00s	Party games run on live CoinGecko data. Guess the ticker from its logo. Higher or lower market cap. Name that chart.
+	heard: Party Games run on live coin gecko data. Guess the ticker from its logo, higher or lower market cap. Name that chart.
+11	5.12s	Or Rug or Rich: real coin stats. Would it pass the safety checks?
+	heard: or rug or rich, real coin stats, would it pass the safety checks?
+12	4.80s	Play solo, or send your round to a friend. Same questions, beat their score.
+	heard: Please solo or send your round to a friend. Same questions, beat their score.
+13	4.16s	Verified Seeker owners get their own board and full rewards from friend duels.
+	heard: Seeker owners get their own board and full rewards from friend duels.
+14	6.40s	Today it's devnet and play money. Next comes mainnet: your record on-chain, then real swaps from your own wallet.
+	heard: Today, it's DevNet and Play Money. Next comes MainNet, your record on chain, then real swaps from your own wallet.
+15	3.20s	BeCall. Out-trade your friends. CoinGecko keeps score.
+	heard: Beacol. Outtrade your friends. CoinGecko keeps score.
+12	4.00s	Play solo, or send your round to a friend. Same questions, beat their score.
+	heard: Play solo or send your round to a friend. Same questions beat their score.
+13	4.32s	Verified Seeker owners get their own board and full rewards from friend duels.
+	heard: Verified seeker owners get their own board and full rewards from friend duels.
+9	4.80s	Your friends list is your arena. Pick a coin and call them back for a rematch in one tap.
+	heard: Your friends list is your arena. Pick a coin and call them back for a rematch in one tap. //
