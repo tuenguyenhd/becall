@@ -84,7 +84,7 @@ export function LeaderboardScreen() {
       ) : b ? (
         <Text style={styles.muted}>
           {scope === 'verified'
-            ? 'Only wallets holding a Seeker Genesis Token appear here. Check yours on the Me tab.'
+            ? 'Only wallets holding a Seeker Genesis Token appear here. Check yours on the Profile tab.'
             : scope === 'trading'
               ? 'Finish a Trading Duel to get on this board.'
               : 'Play a round to get on this board.'}

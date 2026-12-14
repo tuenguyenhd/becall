@@ -263,12 +263,12 @@ function OpponentCard({ d }: { d: TradeDuel }) {
         <Text style={styles.vsName} numberOfLines={1}>
           {o.name.toUpperCase()}
         </Text>
-        <Text style={styles.muted} numberOfLines={2}>
+        <Text style={[styles.muted, { textAlign: 'center' }]} numberOfLines={2}>
           {o.kind === 'player'
             ? `${o.level ? `Lv ${o.level}` : 'Player'}${o.verifiedSeeker ? ' · Seeker ✓' : ''}`
             : o.fellBack
               ? 'AI Trader handed over to Gecko Bot'
-              : `${o.label}${o.style ? ` · ${styleName(o.style)}` : ''}`}
+              : `${o.label.replace(/^(AI Trader|Gecko Bot) · /, '').replace(/^./, (ch) => ch.toUpperCase())}${o.style ? ` · ${styleName(o.style)}` : ''}`}
         </Text>
       </View>
     </View>
