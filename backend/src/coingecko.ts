@@ -135,10 +135,28 @@ interface PoolPriceResponse {
   }
 }
 
-/** Deepest pool for a token (the first of CoinGecko's top pools). Cached an hour. */
+/** The pool a token's live price is read from (see pickPricePool). Cached an hour. */
 async function topPool(env: Env, address: string) {
-  const t = await get<TokenResponse>(env, `/networks/solana/tokens/${address}?include=top_pools`, 60 * 60)
-  const id = t.data.relationships?.top_pools?.data[0]?.id
+  const r = await get<{ data: TrendingPool[] }>(
+    env,
+    `/networks/solana/tokens/${address}/pools?sort=h24_volume_usd_desc&page=1`,
+    60 * 60,
+  )
+  const id = pickPricePool(address, r.data)
+  return id
+}
+
+/**
+ * Pure: the busiest pool (by 24h volume) where the token is the base side and that holds at least
+ * $100K. In a pool where the token is only the quote side, CoinGecko reports it at its token-level
+ * price, which can stay frozen for minutes: SOL's "top pools" on 14 Dec were thin X/SOL pools and
+ * every SOL duel drew at an identical price. Falls back to the first pool listed.
+ */
+export function pickPricePool(address: string, pools: TrendingPool[]): string | null {
+  const base = pools.find(
+    (p) => p.relationships.base_token.data.id === `solana_${address}` && Number(p.attributes.reserve_in_usd) >= 100_000,
+  )
+  const id = base?.id ?? pools[0]?.id
   return id ? stripNetwork(id) : null
 }
 
