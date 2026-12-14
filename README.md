@@ -125,6 +125,29 @@ cd android && ./gradlew assembleRelease   # APK in app/build/outputs/apk/release
 
 For development, `npm run android` builds a dev client and starts Metro. `npm test` runs the unit tests and `npm run e2e` runs the wallet tests on an emulator with fakewallet (see [app/e2e/README.md](app/e2e/README.md)).
 
+## Path to mainnet and real trading
+
+BeCall runs on devnet with virtual USDC today, but the engine was built to the rules real trading needs, so moving up does not change the game.
+
+**Why it carries over**
+
+- **Fills already behave like real execution.** An order fills at a price taken after you commit (60 s), with a 0.1% fee, no cancel and a hold before selling. Skill learned here is skill against latency and slippage, not against a frozen chart.
+- **Only coins that could really be traded.** Every duel coin passes CoinGecko's liquidity, trading activity, holder spread and mint/freeze checks, and must trade at least 120 times an hour.
+- **Results are already provable.** Each match's order log and final prices are hashed and written to Solana. Anyone can fetch the log (`GET /public/trade/:id`) and recompute the result.
+- **Identity is already a wallet.** Sign-in and the daily round are wallet signatures through Mobile Wallet Adapter. Seeker owners are verified by their Genesis Token.
+
+**The steps**
+
+| Step | What changes | Money involved |
+|---|---|---|
+| 1. Now | Devnet memos, virtual USDC, EXP and boards | None |
+| 2. Mainnet proof | The same result memo and hash on mainnet, batched as one Merkle root per hour (a few cents a day). Your duel record becomes an on-chain track record you can show anywhere. | None for players |
+| 3. Trade it for real | After a duel, "Trade it for real" opens a swap of the coin you won with, from your own wallet: a Jupiter quote, signed with Mobile Wallet Adapter. BeCall never holds funds or keys. A Jupiter platform fee in basis points is the business model. | The player's own swap, non-custodial |
+| 4. Prize events | Weekly boards with sponsor-funded prizes (a coin's community or a launchpad pays, no entry fee), Seeker-verified players only. | Sponsor-funded, no entry fees |
+| 5. Real-stake duels | Players staking against each other is a skill contest with entry fees. That is regulated differently in each country, so it only happens after a legal review, where it is allowed, and with age and location checks. | Not planned without legal review |
+
+**What stays the same at every step:** the 60 s gap before every open and close price, CoinGecko as referee, the AI Trader on the same rules, and no custody.
+
 ## Roadmap
 
 - Limit orders and short selling in Trading Duels (each needs its own gap rule first).

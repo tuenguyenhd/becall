@@ -17,6 +17,7 @@ Arc (from the product-demo skills): pain/hook, one hero use case shown, what mak
 | 10 | Between duels, call SOL up or down. A new round every five minutes, and one daily round your wallet signs. | "Up or down, every 5 min" | Predict tab, Quick round |
 | 11 | Met someone good? Connect, chat, and challenge them again. Or settle it with a thirty-second punch-off. | "Rematch. Or punch it out" | Friends, then Punch-off |
 | 12 | Climb the weekly board. Seeker owners get a board of their own. | "Weekly board" | Leaderboard |
+| 12b | Today it's devnet and play money. The same engine goes to mainnet next: your record on-chain, then a real swap from your own wallet. BeCall never holds your funds. | "Devnet today. Mainnet next" | Card: Now · Mainnet proof · Trade it for real (non-custodial) · Sponsor prizes |
 | 13 | BeCall. Out-trade a stranger. CoinGecko keeps score. | "BeCall" + release link | End card |
 
-~185 spoken words, so about 1:35 of voice plus the gaps.
+~215 spoken words, so about 1:50 of voice plus the gaps. Line 12b is the path to mainnet (README: Path to mainnet and real trading).
