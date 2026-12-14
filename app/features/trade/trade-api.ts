@@ -15,6 +15,7 @@ export interface Coin {
 export interface CoinLists {
   trending: Coin[]
   sol: string
+  skr?: Coin | null
   attribution?: { text: string; url: string }
 }
 

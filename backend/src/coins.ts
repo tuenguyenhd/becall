@@ -3,6 +3,9 @@ import * as cg from './coingecko'
 import { NOT_FOR_DUELS } from './duel'
 import { Env, nowSec } from './env'
 import { LOW_CAP, registerAsset, SOL } from './oracle'
+
+/** SKR: Solana Mobile's Seeker token. Its issuer keeps the mint authority, so that one check is waived for it. */
+export const SKR_MINT = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
 import { EXCLUDED_ADDRESSES, STABLE_SYMBOL } from './prompts'
 
 export const MIN_LIQUIDITY = 100_000
@@ -37,7 +40,7 @@ export function refusal(f: CoinFacts, address: string): string | null {
     return 'Not playable: stablecoins, staked SOL and tokenized assets are excluded'
   if (f.nsfw) return 'Not playable: flagged as NSFW'
   if (f.honeypot) return 'Not playable: flagged as a honeypot'
-  if (f.mintAuthority) return 'Not playable: its mint authority is still active'
+  if (f.mintAuthority && address !== SKR_MINT) return 'Not playable: its mint authority is still active'
   if (f.freezeAuthority) return 'Not playable: its freeze authority is still active'
   if (f.graduated === false) return 'Not playable: still on its launchpad bonding curve'
   if (f.liquidity === null || f.liquidity < MIN_LIQUIDITY)
@@ -76,7 +79,7 @@ export interface CoinCheck {
 
 /** Check a coin against B2.1. Cached 10 minutes. */
 export function checkCoin(env: Env, address: string): Promise<CoinCheck> {
-  return cg.remember(env, `coin-check:v2:${address}`, CHECK_TTL, async () => {
+  return cg.remember(env, `coin-check:v3:${address}`, CHECK_TTL, async () => {
     const [tok, info, poolId] = await Promise.all([
       cg.token(env, address),
       cg.tokenInfo(env, address).catch(() => null),
@@ -179,8 +182,10 @@ export async function resolveCoin(env: Env, choice: unknown) {
   return registerAsset(env, choice)
 }
 
+/** SKR, the Seeker token, is always offered next to SOL; its live check says whether it can be played right now. */
 export const coinListsView = async (env: Env) => ({
-  trending: await trendingCoins(env),
+  trending: (await trendingCoins(env)).filter((c) => c.address !== SKR_MINT),
   sol: SOL,
+  skr: await checkCoin(env, SKR_MINT).catch(() => null),
   checkedAt: nowSec(),
 })

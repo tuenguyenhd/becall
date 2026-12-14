@@ -137,8 +137,11 @@ export function buildQuestions(kind: GameKind, seed: number, coins: Coin[], rugs
   }
   if (coins.length < 8) throw new Error('not enough coins')
   const used: Coin[] = []
+  // Built for Seeker: SKR is the answer to one question in every round, at a random spot.
+  const skr = coins.find((c) => c.symbol === 'SKR')
+  const skrAt = Math.floor(r() * QUESTIONS)
   for (let i = 0; i < QUESTIONS; i++) {
-    const right = sample(r, coins, 1, used)[0]
+    const right = skr && i === skrAt && !used.includes(skr) ? skr : sample(r, coins, 1, [...used, ...(skr ? [skr] : [])])[0]
     used.push(right)
     if (kind === 'ticker') {
       const f = fourOf(r, coins, right)

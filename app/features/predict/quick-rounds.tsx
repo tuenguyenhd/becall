@@ -37,7 +37,8 @@ export interface PredictLobby {
   streak: number
 }
 
-const getLobby = (token: string) => api<PredictLobby>('/v1/predict/lobby', { token })
+type Asset = 'SOL' | 'SKR'
+const getLobby = (token: string, asset: Asset) => api<PredictLobby>(`/v1/predict/lobby?asset=${asset}`, { token })
 const enter = (token: string, roundId: string, pick: 'UP' | 'DOWN') =>
   api<PredictLobby>('/v1/predict/enter', { token, body: { roundId, pick } })
 
@@ -48,13 +49,14 @@ const clock = (s: number) => {
 const price = (p: number | null) => (p === null ? '–' : `$${p >= 100 ? p.toFixed(2) : p.toPrecision(5)}`)
 const time = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-/** Quick rounds (plan v2 B5): SOL every 5 minutes, shared start and end prices, entries close 60 s early. */
+/** Quick rounds (plan v2 B5): SOL or SKR (the Seeker token) every 5 minutes, shared start and end prices, entries close 60 s early. */
 export function QuickRounds() {
   const { token } = useSession()
   const qc = useQueryClient()
+  const [asset, setAsset] = useState<Asset>('SOL')
   const q = useQuery({
-    queryKey: ['predict', token],
-    queryFn: () => getLobby(token!),
+    queryKey: ['predict', token, asset],
+    queryFn: () => getLobby(token!, asset),
     enabled: !!token,
     refetchInterval: 5000,
   })
@@ -84,7 +86,7 @@ export function QuickRounds() {
     setError(null)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     enter(token!, n.id, side)
-      .then((d) => qc.setQueryData(['predict', token], d))
+      .then((d) => qc.setQueryData(['predict', token, asset], d))
       .catch((e) => setError(formatError(e)))
       .finally(() => setBusy(false))
   }
@@ -94,8 +96,25 @@ export function QuickRounds() {
   return (
     <View style={[styles.card, styles.quick]}>
       <View style={styles.row}>
-        <Text style={styles.title}>QUICK ROUND · $SOL</Text>
+        <Text style={styles.title}>QUICK ROUND</Text>
         {l.streak >= 2 ? <Text style={styles.streak}>🔥 {l.streak} in a row</Text> : null}
+      </View>
+      <View style={styles.assetRow}>
+        {(['SOL', 'SKR'] as const).map((a) => (
+          <Pressable
+            key={a}
+            testID={`quick-asset-${a}`}
+            onPress={() => {
+              void Haptics.selectionAsync()
+              setAsset(a)
+            }}
+            style={[styles.assetChip, asset === a && styles.assetOn]}
+          >
+            <Text style={[styles.assetText, asset === a && { color: theme.bg }]}>
+              {a === 'SKR' ? '$SKR · Seeker' : '$SOL'}
+            </Text>
+          </Pressable>
+        ))}
       </View>
       <Text style={styles.muted}>
         A new round every 5 minutes. Up or Down from the bell at {time(n.tStart)} to {time(n.tEnd)}. Right = +
@@ -173,7 +192,7 @@ function LastResult({ r }: { r: Round }) {
         · round {time(r.tStart)}
       </Text>
       <Text style={styles.muted}>
-        SOL {price(r.p0)} → {price(r.p1)} · you said {y.pick === 'UP' ? '▲ Up' : '▼ Down'}
+        {r.symbol} {price(r.p0)} → {price(r.p1)} · you said {y.pick === 'UP' ? '▲ Up' : '▼ Down'}
       </Text>
       {r.txSignature ? (
         <Pressable
@@ -215,4 +234,8 @@ const styles = StyleSheet.create({
   danger: { color: theme.danger, fontSize: 14 },
   sub: { borderTopWidth: 1, borderTopColor: theme.cardBorder, paddingTop: 8, gap: 4 },
   link: { color: theme.up, fontSize: 14, fontWeight: '700' },
+  assetRow: { flexDirection: 'row', gap: 8 },
+  assetChip: { borderWidth: 2, borderColor: theme.up, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  assetOn: { backgroundColor: theme.up },
+  assetText: { color: theme.up, fontWeight: '900', fontSize: 14 },
 })

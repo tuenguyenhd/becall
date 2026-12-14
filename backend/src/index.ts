@@ -338,7 +338,7 @@ app.post('/v1/trade/order', async (c) => {
 app.get('/v1/trade/history', (c) => v2Route(c, () => trade.history(c.env, c.get('wallet'))))
 app.get('/v1/trade/:id/result', (c) => v2Route(c, async () => ({ ...(await trade.result(c.env, c.req.param('id'), c.get('wallet'))), attribution: ATTRIBUTION })))
 app.post('/v1/trade/:id/rematch', (c) => v2Route(c, () => trade.rematch(c.env, c.req.param('id'), c.get('wallet'))))
-app.get('/v1/predict/lobby', (c) => v2Route(c, async () => ({ ...(await predict.lobby(c.env, c.get('wallet'))), attribution: ATTRIBUTION })))
+app.get('/v1/predict/lobby', (c) => v2Route(c, async () => ({ ...(await predict.lobby(c.env, c.get('wallet'), c.req.query('asset'))), attribution: ATTRIBUTION })))
 app.post('/v1/predict/enter', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { roundId?: unknown; pick?: unknown }
   return v2Route(c, () => predict.enter(c.env, c.get('wallet'), b))

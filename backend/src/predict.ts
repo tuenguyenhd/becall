@@ -1,4 +1,4 @@
-// Prediction Challenge, Quick rounds (plan v2 B5): a shared SOL round every 5 minutes, clock-aligned.
+// Prediction Challenge, Quick rounds (plan v2 B5): shared SOL and SKR (Seeker) rounds every 5 minutes, clock-aligned.
 // Entries close 60 s (the fill gap) before the start price; P0 and P1 are oracle snapshots that everyone shares.
 import { Env, nowSec, utcDay } from './env'
 import { entriesOpen, ENTRY_LOCK, latestPrice, openRoundStart, priceFor, QUICK_LENGTH, QUICK_PUSH, roundOutcome, sha256Hex } from './fairplay'
@@ -41,17 +41,23 @@ interface RoundRow {
   settled_at: number | null
 }
 
-const roundId = (tStart: number) => `quick:${tStart}`
+/** SKR: the Solana Mobile / Seeker token. Its rounds run on the same clock as SOL's. */
+export const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
+export type QuickAsset = 'SOL' | 'SKR'
+export const QUICK_ASSETS: Record<QuickAsset, string> = { SOL, SKR }
+export const quickAsset = (x: unknown): QuickAsset => (x === 'SKR' ? 'SKR' : 'SOL')
+// SOL keeps its original ids, so old rounds and memos stay valid.
+const roundId = (tStart: number, asset: QuickAsset = 'SOL') => (asset === 'SOL' ? `quick:${tStart}` : `quick-skr:${tStart}`)
 
-async function ensureRound(env: Env, tStart: number) {
-  const sol = await registerAsset(env, SOL)
+async function ensureRound(env: Env, tStart: number, asset: QuickAsset) {
+  const a = await registerAsset(env, QUICK_ASSETS[asset])
   await env.DB.prepare(
     `INSERT OR IGNORE INTO prediction_rounds (id, challenge, address, symbol, image, t_start, length_s, status)
-     VALUES (?, 'quick', ?, 'SOL', ?, ?, ?, 'open')`,
+     VALUES (?, 'quick', ?, ?, ?, ?, ?, 'open')`,
   )
-    .bind(roundId(tStart), sol.address, sol.image, tStart, QUICK_LENGTH)
+    .bind(roundId(tStart, asset), a.address, asset, a.image, tStart, QUICK_LENGTH)
     .run()
-  return (await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(tStart)).first<RoundRow>())!
+  return (await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(tStart, asset)).first<RoundRow>())!
 }
 
 async function roundView(env: Env, r: RoundRow, wallet: string, now: number) {
@@ -99,25 +105,31 @@ async function roundView(env: Env, r: RoundRow, wallet: string, now: number) {
   }
 }
 
-export async function lobby(env: Env, wallet: string) {
+export async function lobby(env: Env, wallet: string, assetIn: unknown = 'SOL') {
+  const asset = quickAsset(assetIn)
+  const address = QUICK_ASSETS[asset]
   const now = nowSec()
   const nextStart = openRoundStart(now, QUICK_LENGTH)
-  const next = await ensureRound(env, nextStart)
+  const next = await ensureRound(env, nextStart, asset)
+  // Keep sampling the coin while someone looks at it, so the indicative price is live.
+  await watch(env, [address], now + 180).catch(() => undefined)
   const liveStart = Math.floor(now / QUICK_LENGTH) * QUICK_LENGTH
-  const live = await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(liveStart)).first<RoundRow>()
+  const live = await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(liveStart, asset)).first<RoundRow>()
   // The round whose entries just closed (starting within a minute) is also shown, locked.
   const lockedStart = liveStart + QUICK_LENGTH
-  const locked = lockedStart !== nextStart ? await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(lockedStart)).first<RoundRow>() : null
+  const locked = lockedStart !== nextStart ? await env.DB.prepare('SELECT * FROM prediction_rounds WHERE id = ?').bind(roundId(lockedStart, asset)).first<RoundRow>() : null
   const recent = await env.DB.prepare(
     `SELECT r.* FROM prediction_rounds r JOIN prediction_entries e ON e.round_id = r.id
-     WHERE e.wallet = ? AND r.challenge = 'quick' AND r.status IN ('settled', 'void') ORDER BY r.t_start DESC LIMIT 1`,
+     WHERE e.wallet = ? AND r.challenge = 'quick' AND r.address = ? AND r.status IN ('settled', 'void') ORDER BY r.t_start DESC LIMIT 1`,
   )
-    .bind(wallet)
+    .bind(wallet, address)
     .first<RoundRow>()
-  const price = latestPrice(await snapshots(env, SOL, now - 120, now), now)
+  const price = latestPrice(await snapshots(env, address, now - 120, now), now)
   const streak = await currentStreak(env, wallet)
   return {
     serverNow: now,
+    asset,
+    assets: Object.keys(QUICK_ASSETS),
     indicativePrice: price?.price ?? null,
     next: await roundView(env, next, wallet, now),
     locked: locked ? await roundView(env, locked, wallet, now) : null,
@@ -140,8 +152,8 @@ export async function enter(env: Env, wallet: string, body: { roundId?: unknown;
     .bind(r.id, wallet, body.pick, now)
     .run()
   if (!ins.meta.changes) throw new PredictError(409, "You're already in this round. Entries can't be changed.")
-  await watch(env, [SOL], r.t_start + QUICK_LENGTH + 300)
-  return lobby(env, wallet)
+  await watch(env, [r.address], r.t_start + QUICK_LENGTH + 300)
+  return lobby(env, wallet, r.symbol)
 }
 
 async function currentStreak(env: Env, wallet: string) {

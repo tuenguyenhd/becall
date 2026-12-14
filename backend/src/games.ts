@@ -50,7 +50,7 @@ type Market = {
 
 /** Top Solana-ecosystem coins with logos, market caps and 7-day sparklines. One call, cached 30 minutes. */
 export function gameCoins(env: Env): Promise<Coin[]> {
-  return cg.remember(env, 'games:coins:v4', 30 * 60, async () => {
+  return cg.remember(env, 'games:coins:v5', 30 * 60, async () => {
     // Solana memes first (the degen half), then the wider Solana ecosystem; one list, no repeats.
     const q = (cat: string, n: number) =>
       cg.coreGet<Market[]>(env, `/coins/markets?vs_currency=usd&category=${cat}&order=market_cap_desc&per_page=${n}&page=1&sparkline=true&price_change_percentage=24h`)
@@ -70,7 +70,17 @@ export function gameCoins(env: Env): Promise<Coin[]> {
       seen.add(sym)
       out.push({ id: m.id, symbol: sym, name: m.name, image: m.image, marketCap: m.market_cap, change24h: m.price_change_percentage_24h, spark: downsample(spark) })
     }
-    return out.slice(0, 60)
+    // SKR, the Seeker token, is in every quiz: Seeker owners should know their own coin.
+    const top = out.slice(0, 60)
+    const skr = out.find((c) => c.symbol === 'SKR')
+    if (skr && !top.includes(skr)) top.push(skr)
+    if (!skr) {
+      const [m] = await cg.coreGet<Market[]>(env, '/coins/markets?vs_currency=usd&ids=solana-mobile&sparkline=true&price_change_percentage=24h').catch(() => [])
+      const spark = m?.sparkline_in_7d?.price?.filter((x) => Number.isFinite(x)) ?? []
+      if (m?.image && m.market_cap && spark.length >= 40)
+        top.push({ id: m.id, symbol: 'SKR', name: m.name, image: m.image, marketCap: m.market_cap, change24h: m.price_change_percentage_24h, spark: downsample(spark) })
+    }
+    return top
   })
 }
 

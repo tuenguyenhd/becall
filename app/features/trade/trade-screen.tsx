@@ -116,6 +116,8 @@ function Lobby({ onSet, verified }: { onSet: (s: TradeStatus) => void; verified:
     ...(sol
       ? [{ key: sol, label: 'SOL', image: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png' }]
       : []),
+    // SKR, the Seeker token, always sits next to SOL. If its pool is quiet, the server says so on tap.
+    ...(lists.data?.skr ? [{ key: lists.data.skr.address, label: 'SKR', image: lists.data.skr.image }] : []),
     ...(lists.data?.trending ?? []).map((c: Coin) => ({
       key: c.address,
       label: c.symbol,

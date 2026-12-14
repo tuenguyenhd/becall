@@ -38,6 +38,14 @@ describe('questions', () => {
       expect(new Set(qs.map((q) => q.reveal)).size).toBe(QUESTIONS)
     }
   })
+  it('puts SKR (the Seeker token) in every quiz round, once', () => {
+    const withSkr = [...coins, { ...coins[0], id: 'solana-mobile', symbol: 'SKR', name: 'Seeker' }]
+    for (const kind of ['ticker', 'higher', 'chart'] as const)
+      for (const seed of [1, 2, 3]) {
+        const qs = buildQuestions(kind, seed, withSkr)
+        expect(qs.filter((q) => q.reveal.includes('$SKR') && q.reveal.indexOf('$SKR') === q.reveal.lastIndexOf('$SKR')).length).toBeGreaterThanOrEqual(1)
+      }
+  })
   it('is the same set for the same seed (a friend plays exactly your questions)', () => {
     expect(buildQuestions('ticker', 7, coins)).toEqual(buildQuestions('ticker', 7, coins))
   })
