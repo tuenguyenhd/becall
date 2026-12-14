@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
   headline TEXT, badges TEXT,                       -- player card: item ids (card.ts)
   exp_spent INTEGER NOT NULL DEFAULT 0,             -- EXP spent on card items; boards still read exp
   show_coins INTEGER NOT NULL DEFAULT 0,            -- show my top 3 coins (symbols only) to players I meet
-  open_text_at INTEGER, open_text_sig TEXT          -- signed once: text with everyone I connect with
+  open_text_at INTEGER, open_text_sig TEXT, open_text_tx TEXT -- signed once: text with everyone I connect with; devnet memo
 );
 CREATE TABLE IF NOT EXISTS siws_nonces (
   nonce TEXT PRIMARY KEY, payload TEXT NOT NULL,
@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS connections (
   text_a_at INTEGER, text_b_at INTEGER,             -- text consent; text works only when both are set
   text_a_sig TEXT, text_b_sig TEXT,                 -- wallet-signed consent (base64 ed25519), see text-consent.ts
   text_tx TEXT,                                     -- devnet memo fingerprinting both signatures
-  text_closed INTEGER NOT NULL DEFAULT 0,           -- someone turned text off here: open-text consent no longer applies
+  text_closed_a INTEGER NOT NULL DEFAULT 0, text_closed_b INTEGER NOT NULL DEFAULT 0, -- text turned off here: that side's open-text consent no longer applies until it signs again
+  a_connect_sig TEXT, b_connect_sig TEXT, connect_tx TEXT, -- wallet-signed connect consent and its devnet memo
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
   UNIQUE (wallet_a, wallet_b)
 );
@@ -255,7 +256,7 @@ CREATE TABLE IF NOT EXISTS shake_matches (
   id TEXT PRIMARY KEY, wallet_a TEXT NOT NULL, wallet_b TEXT NOT NULL, created_at INTEGER NOT NULL,
   a_signed_at INTEGER, a_sig TEXT, b_signed_at INTEGER, b_sig TEXT,
   status TEXT NOT NULL,                             -- open, connected, skipped
-  skipped_by TEXT, connection_id TEXT, tx TEXT
+  skipped_by TEXT, connection_id TEXT, tx TEXT, ended_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS shake_matches_a ON shake_matches (wallet_a, created_at);
 CREATE INDEX IF NOT EXISTS shake_matches_b ON shake_matches (wallet_b, created_at);

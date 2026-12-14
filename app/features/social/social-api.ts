@@ -83,8 +83,11 @@ export const getConnections = (token: string) =>
   api<{ connections: Connection[]; invites: Invite[]; unreadTotal: number }>('/v1/connections', { token })
 export const getConnectState = (token: string, wallet: string) =>
   api<{ state: ConnectState; connectionId?: string }>(`/v1/connections/state?wallet=${wallet}`, { token })
-export const requestConnect = (token: string, wallet: string) =>
-  api<{ state: ConnectState; connectionId?: string }>('/v1/connections/request', { token, body: { wallet } })
+/** The connect consent each player signs with their wallet. */
+export const getConnectConsent = (token: string, wallet: string) =>
+  api<{ message: string; signedAt: number }>(`/v1/connections/consent?wallet=${wallet}`, { token })
+export const requestConnect = (token: string, wallet: string, signed: { signedAt: number; signature: string }) =>
+  api<{ state: ConnectState; connectionId?: string }>('/v1/connections/request', { token, body: { wallet, ...signed } })
 export const getConversation = (token: string, id: string) =>
   api<Conversation>(`/v1/connections/${id}/messages`, { token })
 export const sendPhrase = (token: string, id: string, phraseId: string) =>

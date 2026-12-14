@@ -13,6 +13,8 @@ export const ALIVE = 15
 /** After a skip or an expired match, the same two players are not matched again for this long. */
 export const REMATCH_AFTER = 6 * 3600
 export const SHAKES_PER_HOUR = 60
+/** How long a finished match (connected, skipped, expired) still shows. */
+export const SHOW_RESULT = 20
 
 interface Match {
   id: string
@@ -27,6 +29,7 @@ interface Match {
   skipped_by: string | null
   connection_id: string | null
   tx: string | null
+  ended_at: number | null
 }
 
 const them = (m: Match, w: string) => (m.wallet_a === w ? m.wallet_b : m.wallet_a)
@@ -66,14 +69,21 @@ async function view(env: Env, wallet: string, m: Match) {
 }
 
 /** Shake: join the pool, or get matched with someone already in it. */
-export async function shake(env: Env, wallet: string) {
+export async function shake(env: Env, wallet: string, fromPoll = false) {
   const t = nowSec()
   const cur = await latest(env, wallet)
   if (cur && live(cur, t)) return view(env, wallet, cur)
-  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM shake_matches WHERE (wallet_a = ? OR wallet_b = ?) AND created_at > ?')
-    .bind(wallet, wallet, t - 3600)
-    .first<{ n: number }>()
-  if ((recent?.n ?? 0) >= SHAKES_PER_HOUR) throw new SocialError(429, 'Lots of shaking! Take a short break.')
+  if (!fromPoll) {
+    // Count shakes (not polls) per hour in the cache table.
+    const key = `shakes:${wallet}:${Math.floor(t / 3600)}`
+    const n = await env.DB.prepare(
+      `INSERT INTO cache (key, value, expires_at) VALUES (?, '1', ?)
+       ON CONFLICT (key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) RETURNING value`,
+    )
+      .bind(key, t + 3600)
+      .first<{ value: string }>()
+    if (Number(n?.value ?? 0) > SHAKES_PER_HOUR) throw new SocialError(429, 'Lots of shaking! Take a short break.')
+  }
   const settings = await env.DB.prepare('SELECT who_can_connect FROM user_settings WHERE wallet = ?').bind(wallet).first<{ who_can_connect: string }>()
   if (settings?.who_can_connect === 'nobody') throw new SocialError(403, 'Connections are off in your privacy settings.')
 
@@ -107,13 +117,19 @@ export async function shake(env: Env, wallet: string) {
     const m = await env.DB.prepare('SELECT * FROM shake_matches WHERE id = ?').bind(id).first<Match>()
     if (m) return view(env, wallet, m)
     // The claim went through but someone else matched one of us first: put them back.
-    await env.DB.prepare('INSERT OR IGNORE INTO shake_queue (wallet, joined_at, seen_at) VALUES (?, ?, ?)').bind(r.wallet, t, t).run()
+    await env.DB.prepare(`INSERT OR IGNORE INTO shake_queue (wallet, joined_at, seen_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shake_matches WHERE status = 'open' AND created_at > ? AND (wallet_a = ? OR wallet_b = ?))`)
+      .bind(r.wallet, t, t, t - MATCH_TTL, r.wallet, r.wallet)
+      .run()
   }
+  // Not if a parallel shake matched me meanwhile: a matched player never waits in the pool.
   await env.DB.prepare(
-    'INSERT INTO shake_queue (wallet, joined_at, seen_at) VALUES (?, ?, ?) ON CONFLICT (wallet) DO UPDATE SET seen_at = excluded.seen_at',
+    `INSERT INTO shake_queue (wallet, joined_at, seen_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shake_matches WHERE status = 'open' AND created_at > ? AND (wallet_a = ? OR wallet_b = ?))
+     ON CONFLICT (wallet) DO UPDATE SET seen_at = excluded.seen_at`,
   )
-    .bind(wallet, t, t)
+    .bind(wallet, t, t, t - MATCH_TTL, wallet, wallet)
     .run()
+  const now = await latest(env, wallet)
+  if (now && live(now, t)) return view(env, wallet, now)
   return { state: 'searching' as const }
 }
 
@@ -121,12 +137,14 @@ export async function shake(env: Env, wallet: string) {
 export async function status(env: Env, wallet: string) {
   const t = nowSec()
   const m = await latest(env, wallet)
-  if (m && (live(m, t) || m.created_at > t - 600)) {
+  // A finished match shows briefly (so the other player's poll sees it), then the screen is fresh again.
+  const ended = m ? (m.status === 'open' ? m.created_at + MATCH_TTL : (m.ended_at ?? m.created_at)) : 0
+  if (m && (live(m, t) || ended > t - SHOW_RESULT)) {
     const inQueue = await env.DB.prepare('SELECT joined_at FROM shake_queue WHERE wallet = ?').bind(wallet).first<{ joined_at: number }>()
     if (!inQueue || inQueue.joined_at < m.created_at) return view(env, wallet, m)
   }
   const q = await env.DB.prepare('UPDATE shake_queue SET seen_at = ? WHERE wallet = ?').bind(t, wallet).run()
-  if (q.meta.changes) return shake(env, wallet) // also tries to match on every poll
+  if (q.meta.changes) return shake(env, wallet, true) // also tries to match on every poll
   return { state: 'idle' as const }
 }
 
@@ -154,8 +172,7 @@ export async function sign(env: Env, wallet: string, id: string, body: { signedA
   const m = await own(env, wallet, id)
   const t = nowSec()
   if (!live(m, t)) throw new SocialError(409, 'This match has ended. Shake again.')
-  if (typeof body.signedAt !== 'number') throw new SocialError(400, 'Sign with your wallet first.')
-  const ok = verifySigned(connectMessage(m.id, wallet, them(m, wallet), body.signedAt), wallet, body.signedAt, body.signature, t)
+  const ok = verifySigned(connectMessage(m.id, wallet, them(m, wallet), body.signedAt as number), wallet, body.signedAt, body.signature, t)
   if (!ok.ok) throw new SocialError(400, ok.reason)
   const a = m.wallet_a === wallet
   await env.DB.prepare(
@@ -167,16 +184,18 @@ export async function sign(env: Env, wallet: string, id: string, body: { signedA
     .run()
   const now = (await own(env, wallet, id))!
   if (now.a_sig && now.b_sig && now.status === 'open') {
-    // Only one of two simultaneous last signatures creates the connection.
-    const won = await env.DB.prepare("UPDATE shake_matches SET status = 'connected' WHERE id = ? AND status = 'open'").bind(m.id).run()
+    // Connecting is idempotent; the status and the connection id are set together, and only the winner anchors.
+    let connectionId: string
+    try {
+      connectionId = await connectBySignatures(env, now.wallet_a, now.wallet_b, { a: now.a_sig, b: now.b_sig })
+    } catch (e) {
+      await env.DB.prepare("UPDATE shake_matches SET status = 'skipped', skipped_by = NULL, ended_at = ? WHERE id = ? AND status = 'open'").bind(t, m.id).run()
+      throw e
+    }
+    const won = await env.DB.prepare("UPDATE shake_matches SET status = 'connected', ended_at = ?, connection_id = ? WHERE id = ? AND status = 'open'")
+      .bind(t, connectionId, m.id)
+      .run()
     if (won.meta.changes) {
-      try {
-        const connectionId = await connectBySignatures(env, now.wallet_a, now.wallet_b)
-        await env.DB.prepare('UPDATE shake_matches SET connection_id = ? WHERE id = ?').bind(connectionId, m.id).run()
-      } catch (e) {
-        await env.DB.prepare("UPDATE shake_matches SET status = 'skipped', skipped_by = NULL WHERE id = ?").bind(m.id).run()
-        throw e
-      }
       try {
         const tx = await anchorMemo(env, await consentMemo(m.id, now.a_sig, now.b_sig, 'connect'))
         await env.DB.prepare('UPDATE shake_matches SET tx = ? WHERE id = ?').bind(tx, m.id).run()
@@ -190,6 +209,6 @@ export async function sign(env: Env, wallet: string, id: string, body: { signedA
 
 export async function skip(env: Env, wallet: string, id: string) {
   const m = await own(env, wallet, id)
-  await env.DB.prepare("UPDATE shake_matches SET status = 'skipped', skipped_by = ? WHERE id = ? AND status = 'open'").bind(wallet, m.id).run()
+  await env.DB.prepare("UPDATE shake_matches SET status = 'skipped', skipped_by = ?, ended_at = ? WHERE id = ? AND status = 'open'").bind(wallet, nowSec(), m.id).run()
   return view(env, wallet, (await own(env, wallet, id))!)
 }

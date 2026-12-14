@@ -100,17 +100,20 @@ const parseBadges = (s: string | null): string[] => {
 /** What another player sees: name, level, Seeker, headline, badges, top coins (only if shown). */
 export async function publicCard(env: Env, wallet: string): Promise<PublicCard> {
   const u = await row(env, wallet)
-  const head = u.headline ? itemById(u.headline) : undefined
+  // Items whose key is gone (sold the SKR, Seeker no longer verified) stop showing.
+  const ok = (i: Item | undefined): i is Item => !!i && unlocked(i, u)
+  const headItem = u.headline ? itemById(u.headline) : undefined
+  const head = ok(headItem) ? headItem : undefined
   return {
     wallet,
     handle: u.handle,
     level: u.show_level === 0 ? null : levelOf(u.exp),
-    verifiedSeeker: u.verified_seeker === 1,
+    verifiedSeeker: u.show_level !== 0 && u.verified_seeker === 1,
     fighter: u.punch_fighter,
     headline: head?.text ?? null,
     badges: parseBadges(u.badges)
       .map((id) => itemById(id))
-      .filter((i): i is Item => !!i && i.kind === 'badge')
+      .filter((i): i is Item => ok(i) && i.kind === 'badge')
       .map((i) => ({ emoji: i.emoji!, text: i.text })),
     topCoins: u.show_coins === 1 ? await topCoins(env, wallet) : null,
   }
@@ -181,18 +184,20 @@ export async function wear(env: Env, wallet: string, body: { headline?: unknown;
     const i = itemById(id)
     return !!i && i.kind === kind && unlocked(i, u) && (i.price === 0 || have.has(id))
   }
-  if (body.headline !== undefined) {
-    if (body.headline !== null && (typeof body.headline !== 'string' || !can(body.headline, 'headline')))
-      throw new CardError(403, 'Get that headline first.')
-    await env.DB.prepare('UPDATE users SET headline = ? WHERE wallet = ?').bind(body.headline, wallet).run()
-  }
+  // Check every field first, then save: a rejected request changes nothing.
+  if (body.headline !== undefined && body.headline !== null && (typeof body.headline !== 'string' || !can(body.headline, 'headline')))
+    throw new CardError(403, 'Get that headline first.')
+  let ids: string[] | undefined
   if (body.badges !== undefined) {
     if (!Array.isArray(body.badges) || body.badges.length > MAX_BADGES) throw new CardError(400, `Wear up to ${MAX_BADGES} badges.`)
-    const ids = [...new Set(body.badges)]
+    ids = [...new Set(body.badges)]
     if (!ids.every((b) => typeof b === 'string' && can(b, 'badge'))) throw new CardError(403, 'Get that badge first.')
-    await env.DB.prepare('UPDATE users SET badges = ? WHERE wallet = ?').bind(JSON.stringify(ids), wallet).run()
   }
+  const stmts = []
+  if (body.headline !== undefined) stmts.push(env.DB.prepare('UPDATE users SET headline = ? WHERE wallet = ?').bind(body.headline, wallet))
+  if (ids) stmts.push(env.DB.prepare('UPDATE users SET badges = ? WHERE wallet = ?').bind(JSON.stringify(ids), wallet))
   if (typeof body.showCoins === 'boolean')
-    await env.DB.prepare('UPDATE users SET show_coins = ? WHERE wallet = ?').bind(body.showCoins ? 1 : 0, wallet).run()
+    stmts.push(env.DB.prepare('UPDATE users SET show_coins = ? WHERE wallet = ?').bind(body.showCoins ? 1 : 0, wallet))
+  if (stmts.length) await env.DB.batch(stmts)
   return myCard(env, wallet)
 }

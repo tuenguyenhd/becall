@@ -47,8 +47,7 @@ export function verifySigned(
 
 /** Text chat consent for one conversation. */
 export function checkConsent(connectionId: string, me: string, them: string, signedAt: unknown, signature: unknown, now: number) {
-  if (typeof signedAt !== 'number') return { ok: false as const, reason: 'Sign the consent with your wallet first.' }
-  return verifySigned(consentMessage(connectionId, me, them, signedAt), me, signedAt, signature, now)
+  return verifySigned(consentMessage(connectionId, me, them, signedAt as number), me, signedAt, signature, now)
 }
 
 /** Meeting: both players sign before they are connected. */
@@ -75,7 +74,7 @@ export function openTextMessage(me: string, signedAt: number): string {
 }
 
 /** Devnet memo: a fingerprint of both signed consents, so the agreement can be proven later. */
-export async function consentMemo(id: string, sigA: string, sigB: string, kind: 'text-consent' | 'connect' = 'text-consent'): Promise<string> {
+export async function consentMemo(id: string, sigA: string, sigB: string, kind: 'text-consent' | 'connect' | 'open-text' = 'text-consent'): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${id}|${sigA}|${sigB}`))
   const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
   return `becall:${kind}:v1:${hex.slice(0, 32)}`

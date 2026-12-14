@@ -28,7 +28,7 @@ import * as gecko from './gecko'
 import * as social from './social'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 import { ICON_PNG_BASE64 } from './icon'
-import * as punch from './punch'
+import * as punch from './fighters'
 import * as games from './games'
 import * as meet from './meet'
 import * as card from './card'
@@ -393,10 +393,11 @@ const cardRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
 }
 const body = async (c: { req: { json: () => Promise<unknown> } }) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
 app.get('/v1/connections', (c) => socialRoute(c, () => social.listConnections(c.env, c.get('wallet'))))
+app.get('/v1/connections/consent', (c) => socialRoute(c, () => social.connectConsent(c.env, c.get('wallet'), c.req.query('wallet'))))
 app.get('/v1/connections/state', (c) => socialRoute(c, () => social.connectState(c.env, c.get('wallet'), c.req.query('wallet') ?? '')))
 app.post('/v1/connections/request', async (c) => {
   const b = await body(c)
-  return socialRoute(c, () => social.requestConnect(c.env, c.get('wallet'), b.wallet))
+  return socialRoute(c, () => social.requestConnect(c.env, c.get('wallet'), b.wallet, b))
 })
 app.get('/v1/connections/:id/messages', (c) => socialRoute(c, () => social.getMessages(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/messages', async (c) => {
@@ -441,8 +442,6 @@ app.post('/v1/connections/:id/trade', async (c) => {
   return socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'trade', coin))
 })
 // Punch-off was cut from v2 (15 Dec): nothing new can start.
-const punchRetired = (c: JsonCtx) => c.json({ error: 'retired', message: 'Punch-off is retired. Try a party game.' }, 410)
-app.post('/v1/connections/:id/punch', (c) => punchRetired(c))
 // ---------- Party games: CoinGecko quizzes, solo or against a friend ----------
 const gameRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
   try {
@@ -473,13 +472,6 @@ app.get('/v1/punch/fighters', (c) => socialRoute(c, () => punch.fightersView(c.e
 app.post('/v1/punch/fighter', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => punch.chooseFighter(c.env, c.get('wallet'), b.id))
-})
-app.post('/v1/punch/bot', (c) => punchRetired(c))
-app.get('/v1/punch/current', (c) => socialRoute(c, () => punch.punchCurrent(c.env, c.get('wallet'))))
-app.get('/v1/punch/:id', (c) => socialRoute(c, () => punch.punchView(c.env, c.get('wallet'), c.req.param('id'))))
-app.post('/v1/punch/:id/progress', async (c) => {
-  const b = await body(c)
-  return socialRoute(c, () => punch.punchProgress(c.env, c.get('wallet'), c.req.param('id'), b))
 })
 app.post('/v1/connections/:id/disconnect', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), false)))
 app.post('/v1/connections/:id/block', (c) => socialRoute(c, () => social.disconnect(c.env, c.get('wallet'), c.req.param('id'), true)))

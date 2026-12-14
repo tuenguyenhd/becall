@@ -1,13 +1,11 @@
-import { SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
-import { fromUint8Array } from 'js-base64'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ActionSheet, Sheet } from '@/components/action-sheet'
-import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { useSignText } from '@/features/meet/use-sign-text'
 import { theme } from '@/constants/theme'
 import { playerName } from '@/features/social/friends-screen'
 import {
@@ -36,7 +34,7 @@ const MAX_TEXT = 200
 /** Chat with a connection: preset quick chat always; free text only when both players allowed it. */
 export function ChatScreen({ id }: { id: string }) {
   const { token } = useSession()
-  const wallet = useSeekerWallet()
+  const signText = useSignText()
   const qc = useQueryClient()
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [input, setInput] = useState('')
@@ -74,14 +72,7 @@ export function ChatScreen({ id }: { id: string }) {
   // Text opens only when both players sign a consent with their wallet (Seed Vault on Seeker).
   const signAndAllow = async () => {
     const consent = await getTextConsent(token!, id)
-    if (!wallet.account) await wallet.connect()
-    try {
-      const signed = await wallet.signMessages(new TextEncoder().encode(consent.message))
-      return await setText(token!, id, true, { signedAt: consent.signedAt, signature: fromUint8Array(signed) })
-    } catch (e) {
-      if (e instanceof SeekerConnectError) throw new Error('Not signed. Text stays off until you sign.')
-      throw e
-    }
+    return setText(token!, id, true, { signedAt: consent.signedAt, signature: await signText(consent.message) })
   }
   const allowText = () => {
     if (!c?.rulesAgreed) return setShowRules(true)
