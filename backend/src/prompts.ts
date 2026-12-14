@@ -4,6 +4,7 @@ import { Env, nowSec, utcDay } from './env'
 
 export const MIN_LIQUIDITY_USD = 500_000
 export const MIN_POOL_AGE_DAYS = 7
+export const MAX_TOP10_HOLDER_PCT = 60
 
 export const EXCLUDED_ADDRESSES = new Set([
   'So11111111111111111111111111111111111111112', // wrapped SOL
@@ -100,12 +101,15 @@ async function pick(env: Env, day: string): Promise<Candidate> {
   // If Coingecko is unreachable this throws, and nothing is stored: a rate limit must not
   // lock in the fallback token for the whole day. The next request or cron run retries.
   const candidates = trendingCandidates(await cg.trendingPools(env), recent)
-  // Check at most 3 candidates against token info (NSFW flag), to stay inside rate limits.
-  for (const c of candidates.slice(0, 3)) {
+  // Check at most 5 candidates against token info (NSFW flag, holder concentration), to stay inside rate limits.
+  for (const c of candidates.slice(0, 5)) {
     const [info, tok] = await Promise.all([cg.tokenInfo(env, c.tokenAddress), cg.token(env, c.tokenAddress)])
     if (info.data.attributes.is_nsfw === true) continue
     // The trending pool's reserve can differ from the token's total; require both over the floor.
     if ((cg.num(tok.data.attributes.total_reserve_in_usd) ?? 0) < MIN_LIQUIDITY_USD) continue
+    // A token most of whose supply sits in ten wallets is a poor call to put in front of everyone.
+    const top10 = cg.num(info.data.attributes.holders?.distribution_percentage?.top_10 ?? null)
+    if (top10 !== null && top10 > MAX_TOP10_HOLDER_PCT) continue
     return c
   }
   // Coingecko answered but no trending token passed the filters.
