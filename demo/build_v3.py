@@ -6,6 +6,7 @@ The voice is already made (voice/narrate.py: VoxCPM2, local) as voice/lines/<id>
 are sped up to fit its voice when they run long (and the speed is shown), or hold their last frame.
 
 Usage: python3 build_v3.py v3.json        -> out/becall-demo-v3.mp4 + .srt
+       python3 build_v3.py v4.json --cut v4  -> out/becall-demo-v4.mp4 (v4-script.md, voice/lines-v4)
        python3 build_v3.py v3.json --only 4
 """
 import argparse, json, os, subprocess, textwrap, wave
@@ -19,13 +20,15 @@ PW, PH = 1080, 2340          # phone recording size
 LEAD, GAP, TAIL = 0.25, 0.30, 0.45
 
 ap = argparse.ArgumentParser()
-ap.add_argument('board'); ap.add_argument('--only', type=int)
+ap.add_argument('board'); ap.add_argument('--only', type=int); ap.add_argument('--cut', default='v3')
 a = ap.parse_args()
 base = os.path.dirname(os.path.abspath(a.board))
 cfg = json.load(open(a.board))
-out = os.path.join(base, 'out', 'v3'); os.makedirs(out, exist_ok=True)
+CUT = a.cut
+LINES = 'lines' if CUT == 'v3' else f'lines-{CUT}'
+out = os.path.join(base, 'out', CUT); os.makedirs(out, exist_ok=True)
 SCRIPT = {}
-for ln in open(os.path.join(base, 'v3-script.md')):
+for ln in open(os.path.join(base, f'{CUT}-script.md')):
     p = [x.strip() for x in ln.split('|')]
     if len(p) > 3 and p[1] and p[1][0].isdigit():
         SCRIPT[p[1]] = (p[2], p[3].strip('"'))
@@ -46,7 +49,7 @@ def voice(ids, i, hold=0.0):
     spans, t, parts = [], LEAD, []
     sr = None
     for lid in ids:
-        with wave.open(os.path.join(base, 'voice', 'lines', f'{lid}.wav')) as w:
+        with wave.open(os.path.join(base, 'voice', LINES, f'{lid}.wav')) as w:
             sr = sr or w.getframerate()
             assert w.getframerate() == sr and w.getnchannels() == 1
             frames = w.readframes(w.getnframes())
@@ -134,14 +137,14 @@ for i, seg in enumerate(cfg['segments']):
 if a.only is None:
     lst = os.path.join(out, 'list.txt')
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in segs))
-    final = os.path.join(base, 'out', 'becall-demo-v3.mp4')
+    final = os.path.join(base, 'out', f'becall-demo-{CUT}.mp4')
     run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c:v', 'copy',
          '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', final])
 
     def ts(x):
         return f'{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x * 1000 % 1000):03d}'
 
-    with open(os.path.join(base, 'out', 'becall-demo-v3.srt'), 'w') as fh:
+    with open(os.path.join(base, 'out', f'becall-demo-{CUT}.srt'), 'w') as fh:
         for n, (s0, s1, ln) in enumerate(srt, 1):
             fh.write(f'{n}\n{ts(s0)} --> {ts(s1)}\n{ln}\n\n')
     print(f'video {final}  ({t:.1f} s)')
