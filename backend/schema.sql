@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS users (
   text_muted_until INTEGER,
   show_level INTEGER NOT NULL DEFAULT 1,           -- show level and Seeker badge to opponents
   created_at INTEGER NOT NULL,
-  punch_fighter TEXT                                -- punch-off mascot: a CoinGecko meme coin id
+  punch_fighter TEXT,                               -- avatar: a CoinGecko meme coin mascot
+  headline TEXT, badges TEXT,                       -- player card: item ids (card.ts)
+  exp_spent INTEGER NOT NULL DEFAULT 0,             -- EXP spent on card items; boards still read exp
+  show_coins INTEGER NOT NULL DEFAULT 0,            -- show my top 3 coins (symbols only) to players I meet
+  open_text_at INTEGER, open_text_sig TEXT          -- signed once: text with everyone I connect with
 );
 CREATE TABLE IF NOT EXISTS siws_nonces (
   nonce TEXT PRIMARY KEY, payload TEXT NOT NULL,
@@ -98,6 +102,7 @@ CREATE TABLE IF NOT EXISTS connections (
   text_a_at INTEGER, text_b_at INTEGER,             -- text consent; text works only when both are set
   text_a_sig TEXT, text_b_sig TEXT,                 -- wallet-signed consent (base64 ed25519), see text-consent.ts
   text_tx TEXT,                                     -- devnet memo fingerprinting both signatures
+  text_closed INTEGER NOT NULL DEFAULT 0,           -- someone turned text off here: open-text consent no longer applies
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
   UNIQUE (wallet_a, wallet_b)
 );
@@ -243,3 +248,15 @@ CREATE TABLE IF NOT EXISTS game_plays (
 CREATE INDEX IF NOT EXISTS game_plays_wallet ON game_plays (wallet, finished_at);
 CREATE INDEX IF NOT EXISTS game_plays_to ON game_plays (challenge_to, challenged_at);
 CREATE INDEX IF NOT EXISTS game_plays_reply ON game_plays (reply_to);
+
+-- Shake to meet (meet.ts) and player cards (card.ts)
+CREATE TABLE IF NOT EXISTS shake_queue (wallet TEXT PRIMARY KEY, joined_at INTEGER NOT NULL, seen_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS shake_matches (
+  id TEXT PRIMARY KEY, wallet_a TEXT NOT NULL, wallet_b TEXT NOT NULL, created_at INTEGER NOT NULL,
+  a_signed_at INTEGER, a_sig TEXT, b_signed_at INTEGER, b_sig TEXT,
+  status TEXT NOT NULL,                             -- open, connected, skipped
+  skipped_by TEXT, connection_id TEXT, tx TEXT
+);
+CREATE INDEX IF NOT EXISTS shake_matches_a ON shake_matches (wallet_a, created_at);
+CREATE INDEX IF NOT EXISTS shake_matches_b ON shake_matches (wallet_b, created_at);
+CREATE TABLE IF NOT EXISTS profile_items (wallet TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, bought_at INTEGER NOT NULL, PRIMARY KEY (wallet, item));

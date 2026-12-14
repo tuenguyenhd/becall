@@ -9,7 +9,7 @@ import { DuelError, getDuelList, status as duelStatus } from './duel'
 import { Env, nowSec, utcDay } from './env'
 import { levelOf } from './users'
 import { anchorMemo } from './memo'
-import { checkConsent, consentMemo, consentMessage } from './text-consent'
+import { checkConsent, consentMemo, consentMessage, openTextMessage, verifySigned } from './text-consent'
 
 export const MAX_CONNECTIONS = 50
 export const REQUEST_TTL = 7 * 86_400
@@ -43,6 +43,10 @@ interface Conn {
   text_a_sig: string | null
   text_b_sig: string | null
   text_tx: string | null
+  text_closed?: number
+  /** Filled by attachOpen: each player's signed "text with everyone I connect with". */
+  open_a?: boolean
+  open_b?: boolean
   created_at: number
   updated_at: number
 }
@@ -78,6 +82,7 @@ export async function saveSettings(env: Env, wallet: string, body: Record<string
     .bind(wallet, text, conn, agreed)
     .run()
   // Turning text off for everyone also withdraws consent in every conversation.
+  if (text === 'nobody') await env.DB.prepare('UPDATE users SET open_text_at = NULL, open_text_sig = NULL WHERE wallet = ?').bind(wallet).run()
   if (text === 'nobody')
     await env.DB.batch([
       env.DB.prepare('UPDATE connections SET text_a_at = NULL, text_a_sig = NULL, text_tx = NULL WHERE wallet_a = ?').bind(wallet),
@@ -88,12 +93,16 @@ export async function saveSettings(env: Env, wallet: string, body: Record<string
 
 export async function settingsView(env: Env, wallet: string) {
   const s = await getSettings(env, wallet)
-  const u = await env.DB.prepare('SELECT show_level FROM users WHERE wallet = ?').bind(wallet).first<{ show_level: number }>()
+  const u = await env.DB.prepare('SELECT show_level, open_text_sig FROM users WHERE wallet = ?')
+    .bind(wallet)
+    .first<{ show_level: number; open_text_sig: string | null }>()
   return {
     whoCanText: s.who_can_text,
     whoCanConnect: s.who_can_connect,
     rulesAgreed: !!s.rules_agreed_at,
     showLevel: u?.show_level !== 0,
+    /** Signed once: text is open with every connection that also signed. */
+    openText: !!u?.open_text_sig,
   }
 }
 
@@ -134,7 +143,65 @@ async function getConn(env: Env, x: string, y: string) {
 async function connById(env: Env, id: string, wallet: string) {
   const c = await env.DB.prepare('SELECT * FROM connections WHERE id = ?').bind(id).first<Conn>()
   if (!c || (c.wallet_a !== wallet && c.wallet_b !== wallet)) throw new SocialError(404, 'Conversation not found.')
+  return attachOpen(env, c)
+}
+
+async function attachOpen(env: Env, c: Conn) {
+  const { results } = await env.DB.prepare('SELECT wallet FROM users WHERE wallet IN (?, ?) AND open_text_sig IS NOT NULL')
+    .bind(c.wallet_a, c.wallet_b)
+    .all<{ wallet: string }>()
+  c.open_a = results.some((r) => r.wallet === c.wallet_a)
+  c.open_b = results.some((r) => r.wallet === c.wallet_b)
   return c
+}
+
+/** Shake to meet: both signed, so connect now (blocks, privacy and the connection cap still apply). */
+export async function connectBySignatures(env: Env, x: string, y: string): Promise<string> {
+  if (await isBlocked(env, x, y)) throw new SocialError(403, 'This player is not available.')
+  for (const w of [x, y]) {
+    if ((await getSettings(env, w)).who_can_connect === 'nobody') throw new SocialError(403, 'This player is not taking new connections.')
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM connections WHERE status = 'connected' AND (wallet_a = ? OR wallet_b = ?)")
+      .bind(w, w)
+      .first<{ n: number }>()
+    if ((n?.n ?? 0) >= MAX_CONNECTIONS) throw new SocialError(409, `A player can have at most ${MAX_CONNECTIONS} connections.`)
+  }
+  const t = nowSec()
+  const [a, b] = pair(x, y)
+  await env.DB.prepare(
+    `INSERT INTO connections (id, wallet_a, wallet_b, a_requested_at, b_requested_at, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'connected', ?, ?)
+     ON CONFLICT (wallet_a, wallet_b) DO UPDATE SET status = 'connected', a_requested_at = excluded.a_requested_at,
+       b_requested_at = excluded.b_requested_at, updated_at = excluded.updated_at WHERE connections.status != 'blocked'`,
+  )
+    .bind(crypto.randomUUID(), a, b, t, t, t, t)
+    .run()
+  const c = await getConn(env, x, y)
+  if (!c || c.status !== 'connected') throw new SocialError(403, 'This player is not available.')
+  return c.id
+}
+
+/** The message a player signs once to allow text with everyone they connect with. */
+export async function openTextConsent(env: Env, wallet: string) {
+  const signedAt = nowSec()
+  return { signedAt, message: openTextMessage(wallet, signedAt) }
+}
+
+export async function setOpenText(env: Env, wallet: string, body: { allow?: unknown; signedAt?: unknown; signature?: unknown }) {
+  if (body.allow === true) {
+    const s = await getSettings(env, wallet)
+    if (!s.rules_agreed_at) throw new SocialError(403, 'Agree to the chat rules first.')
+    if (s.who_can_text === 'nobody') throw new SocialError(403, 'Text is turned off in your settings.')
+    const calls = await env.DB.prepare('SELECT COUNT(*) AS n FROM calls WHERE wallet = ? AND committed = 1').bind(wallet).first<{ n: number }>()
+    if ((calls?.n ?? 0) < MIN_CALLS_TO_TEXT)
+      throw new SocialError(403, `Make ${MIN_CALLS_TO_TEXT} calls or duels before you can text.`)
+    if (typeof body.signedAt !== 'number') throw new SocialError(400, 'Sign with your wallet first.')
+    const ok = verifySigned(openTextMessage(wallet, body.signedAt), wallet, body.signedAt, body.signature, nowSec())
+    if (!ok.ok) throw new SocialError(400, ok.reason)
+    await env.DB.prepare('UPDATE users SET open_text_at = ?, open_text_sig = ? WHERE wallet = ?').bind(body.signedAt, ok.signature, wallet).run()
+  } else {
+    await env.DB.prepare('UPDATE users SET open_text_at = NULL, open_text_sig = NULL WHERE wallet = ?').bind(wallet).run()
+  }
+  return settingsView(env, wallet)
 }
 
 /** What the caller's Connect button should show for another player. Never reveals the other side's request. */
@@ -204,12 +271,17 @@ const playerView = (p: PlayerRow | null, wallet: string) => ({
 
 /** Text chat proof: both players signed the consent with their wallets; the devnet memo fingerprints both. */
 function textProof(c: Conn) {
-  return { signedBoth: !!(c.text_a_sig && c.text_b_sig), tx: c.text_tx }
+  const a = !!c.text_a_sig || (!!c.open_a && !c.text_closed)
+  const b = !!c.text_b_sig || (!!c.open_b && !c.text_closed)
+  return { signedBoth: a && b, tx: c.text_tx }
 }
 
+/** Each side has signed for this chat, or signed once for everyone (unless someone turned this chat's text off). */
 function textState(c: Conn, wallet: string) {
-  const mine = side(c, wallet) === 'a' ? c.text_a_sig : c.text_b_sig
-  const theirs = side(c, wallet) === 'a' ? c.text_b_sig : c.text_a_sig
+  const a = !!c.text_a_sig || (!!c.open_a && !c.text_closed)
+  const b = !!c.text_b_sig || (!!c.open_b && !c.text_closed)
+  const mine = side(c, wallet) === 'a' ? a : b
+  const theirs = side(c, wallet) === 'a' ? b : a
   // "asked" only when they allowed and I have not: that is their request to me.
   return mine && theirs ? 'on' : theirs ? 'asked_me' : mine ? 'waiting' : 'off'
 }
@@ -222,6 +294,7 @@ export async function listConnections(env: Env, wallet: string) {
     .all<Conn>()
   const out = []
   for (const c of results) {
+    await attachOpen(env, c)
     const them = other(c, wallet)
     const p = await env.DB.prepare(PLAYER).bind(them).first<PlayerRow>()
     const last = await env.DB.prepare(
@@ -360,8 +433,8 @@ export async function setText(env: Env, wallet: string, id: string, body: { allo
     if (!ok.ok) throw new SocialError(400, ok.reason)
     await env.DB.prepare(
       me === 'a'
-        ? 'UPDATE connections SET text_a_at = ?, text_a_sig = ?, text_tx = NULL WHERE id = ?'
-        : 'UPDATE connections SET text_b_at = ?, text_b_sig = ?, text_tx = NULL WHERE id = ?',
+        ? 'UPDATE connections SET text_a_at = ?, text_a_sig = ?, text_tx = NULL, text_closed = 0 WHERE id = ?'
+        : 'UPDATE connections SET text_b_at = ?, text_b_sig = ?, text_tx = NULL, text_closed = 0 WHERE id = ?',
     )
       .bind(body.signedAt, ok.signature, c.id)
       .run()
@@ -378,7 +451,7 @@ export async function setText(env: Env, wallet: string, id: string, body: { allo
   } else {
     // Either player switching text off ends it for both; asking again needs two new signatures.
     await env.DB.prepare(
-      'UPDATE connections SET text_a_at = NULL, text_b_at = NULL, text_a_sig = NULL, text_b_sig = NULL, text_tx = NULL WHERE id = ?',
+      'UPDATE connections SET text_a_at = NULL, text_b_at = NULL, text_a_sig = NULL, text_b_sig = NULL, text_tx = NULL, text_closed = 1 WHERE id = ?',
     )
       .bind(c.id)
       .run()

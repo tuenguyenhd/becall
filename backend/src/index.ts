@@ -30,6 +30,9 @@ import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCal
 import { ICON_PNG_BASE64 } from './icon'
 import * as punch from './punch'
 import * as games from './games'
+import * as meet from './meet'
+import * as card from './card'
+import { topCoins } from './holdings'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
@@ -243,6 +246,15 @@ app.get('/admin/cg', async (c) => {
   return c.json(await getRaw(c.env, path))
 })
 
+// Check the top-coins lookup (public chain data) for any wallet.
+app.get('/admin/holdings', async (c) => {
+  const token = c.env.ADMIN_TOKEN
+  if (!token || c.req.header('authorization') !== `Bearer ${token}`) return c.json({ error: 'unauthorized' }, 401)
+  const w = c.req.query('wallet') ?? ''
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)) return c.json({ error: 'bad_wallet' }, 400)
+  return c.json({ topCoins: await topCoins(c.env, w) })
+})
+
 // Test only: open a Big move now for a token, using its real current 1-hour change.
 app.post('/admin/move', async (c) => {
   const token = c.env.ADMIN_TOKEN
@@ -371,6 +383,14 @@ const socialRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
     throw e
   }
 }
+const cardRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof card.CardError) return c.json({ error: 'card', message: e.message }, e.status)
+    throw e
+  }
+}
 const body = async (c: { req: { json: () => Promise<unknown> } }) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
 app.get('/v1/connections', (c) => socialRoute(c, () => social.listConnections(c.env, c.get('wallet'))))
 app.get('/v1/connections/state', (c) => socialRoute(c, () => social.connectState(c.env, c.get('wallet'), c.req.query('wallet') ?? '')))
@@ -386,6 +406,31 @@ app.post('/v1/connections/:id/messages', async (c) => {
 app.post('/v1/connections/:id/text', async (c) => {
   const b = await body(c)
   return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b))
+})
+app.get('/v1/settings/open-text/consent', (c) => socialRoute(c, () => social.openTextConsent(c.env, c.get('wallet'))))
+app.post('/v1/settings/open-text', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => social.setOpenText(c.env, c.get('wallet'), b))
+})
+// Shake to meet
+app.post('/v1/meet', (c) => socialRoute(c, () => meet.shake(c.env, c.get('wallet'))))
+app.get('/v1/meet', (c) => socialRoute(c, () => meet.status(c.env, c.get('wallet'))))
+app.delete('/v1/meet', (c) => socialRoute(c, () => meet.leave(c.env, c.get('wallet'))))
+app.get('/v1/meet/:id/consent', (c) => socialRoute(c, () => meet.consent(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/meet/:id/sign', async (c) => {
+  const b = await body(c)
+  return socialRoute(c, () => meet.sign(c.env, c.get('wallet'), c.req.param('id'), b))
+})
+app.post('/v1/meet/:id/skip', (c) => socialRoute(c, () => meet.skip(c.env, c.get('wallet'), c.req.param('id'))))
+// Player card: headline, badges, top coins
+app.get('/v1/card', (c) => cardRoute(c, () => card.myCard(c.env, c.get('wallet'))))
+app.post('/v1/card/buy', async (c) => {
+  const b = await body(c)
+  return cardRoute(c, () => card.buy(c.env, c.get('wallet'), b.item))
+})
+app.post('/v1/card', async (c) => {
+  const b = await body(c)
+  return cardRoute(c, () => card.wear(c.env, c.get('wallet'), b))
 })
 app.get('/v1/connections/:id/text/consent', (c) => socialRoute(c, () => social.textConsent(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
