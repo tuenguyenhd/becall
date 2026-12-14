@@ -171,19 +171,21 @@ export async function requestConnect(env: Env, wallet: string, them: unknown) {
   return { state: 'requested' as const }
 }
 
-const PLAYER = 'SELECT wallet, handle, exp, verified_seeker, show_level FROM users WHERE wallet = ?'
+const PLAYER = 'SELECT wallet, handle, exp, verified_seeker, show_level, punch_fighter FROM users WHERE wallet = ?'
 interface PlayerRow {
   wallet: string
   handle: string | null
   exp: number
   verified_seeker: number
   show_level: number
+  punch_fighter?: string | null
 }
 const playerView = (p: PlayerRow | null, wallet: string) => ({
   wallet,
   handle: p?.handle ?? null,
   level: p?.show_level === 0 ? null : levelOf(p?.exp ?? 0),
   verifiedSeeker: p?.show_level !== 0 && p?.verified_seeker === 1,
+  fighter: p?.punch_fighter ?? null,
 })
 
 function textState(c: Conn, wallet: string) {

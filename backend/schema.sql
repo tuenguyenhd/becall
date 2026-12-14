@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   warmup_done INTEGER NOT NULL DEFAULT 0,
   text_muted_until INTEGER,
   show_level INTEGER NOT NULL DEFAULT 1,           -- show level and Seeker badge to opponents
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  punch_fighter TEXT                                -- punch-off mascot: a CoinGecko meme coin id
 );
 CREATE TABLE IF NOT EXISTS siws_nonces (
   nonce TEXT PRIMARY KEY, payload TEXT NOT NULL,

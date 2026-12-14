@@ -5,6 +5,7 @@ export interface Player {
   handle: string | null
   level: number | null // null: the player hides it
   verifiedSeeker: boolean
+  fighter?: string | null // punch-off mascot id
 }
 /** off: nobody asked · asked_me: they want to text · waiting: I asked · on: both allowed */
 export type TextState = 'off' | 'asked_me' | 'waiting' | 'on'

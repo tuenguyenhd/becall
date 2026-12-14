@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { GeckoIcon } from '@/components/gecko-icon'
-import { PeepFace } from '@/components/peep-face'
+import { FighterFace, useFighters } from '@/features/punch/fighter-face'
 import { theme } from '@/constants/theme'
 import type { DuelView } from '@/features/duel/duel-api'
 import { ellipsify } from '@/utils/ellipsify'
@@ -28,10 +28,10 @@ export function health(side: 'UP' | 'DOWN' | null | undefined, move: number) {
   return Math.round(100 - Math.max(0, Math.min(1, against / KO_PCT)) * 100)
 }
 
-function Avatar({ wallet, bot, ring }: { wallet: string; bot?: boolean; ring: string }) {
+function Avatar({ wallet, bot, ring, id }: { wallet: string; bot?: boolean; ring: string; id?: string | null }) {
   return (
     <View style={[styles.avatar, { borderColor: ring }]}>
-      {bot ? <GeckoIcon size={40} /> : <PeepFace wallet={wallet} size={58} />}
+      {bot ? <GeckoIcon size={40} /> : <FighterFace wallet={wallet} fighterId={id} size={58} />}
     </View>
   )
 }
@@ -58,6 +58,7 @@ export function FightHud({
   timer: string
   label: string
 }) {
+  const mine = useFighters().data?.mine
   const youHp = health(d.you.side, move)
   const themHp = health(d.them.side ?? null, move)
   const youShake = useShake()
@@ -82,7 +83,7 @@ export function FightHud({
   return (
     <View style={styles.hud}>
       <Animated.View style={[styles.side, youShake.style]}>
-        <Avatar wallet={myWallet} ring={theme.accent} />
+        <Avatar wallet={myWallet} id={mine} ring={theme.accent} />
         <Text style={styles.name} numberOfLines={1}>
           YOU
         </Text>

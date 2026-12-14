@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { theme } from '@/constants/theme'
-import { PeepFace } from '@/components/peep-face'
-import { punchChallenge } from '@/features/punch/punch-api'
+import { Image } from 'expo-image'
+import { FighterFace, fighterFor, useFighters } from '@/features/punch/fighter-face'
+import { chooseFighter, punchChallenge } from '@/features/punch/punch-api'
 import { answerInvite, Connection, getConnections, phraseText, Player } from '@/features/social/social-api'
 import { useSession } from '@/features/session/session-provider'
 import { ellipsify } from '@/utils/ellipsify'
@@ -73,6 +74,7 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
       }
     >
       <Text style={styles.title}>Friends</Text>
+      <FighterPicker />
       {invites.map((i) => (
         <View key={i.id} style={[styles.card, { borderColor: theme.accent }]}>
           <Text style={styles.name}>
@@ -120,6 +122,41 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
   )
 }
 
+/** Pick the Solana meme mascot you fight as. Friends see it on your face in the list and in the ring. */
+function FighterPicker() {
+  const { token, profile } = useSession()
+  const qc = useQueryClient()
+  const q = useFighters()
+  const list = q.data?.fighters ?? []
+  if (!list.length || !profile) return null
+  const current = fighterFor(list, profile.wallet, q.data?.mine)
+  return (
+    <View style={[styles.card, { gap: 8 }]}>
+      <Text style={styles.name}>
+        Your fighter: <Text style={{ color: theme.hot }}>${current?.symbol}</Text>
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {list.map((f) => (
+          <Pressable
+            key={f.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Fight as ${f.name}`}
+            onPress={() => {
+              void Haptics.selectionAsync()
+              void chooseFighter(token!, f.id).then((r) => qc.setQueryData(['fighters', token], r))
+            }}
+            style={[styles.pick, current?.id === f.id && { borderColor: theme.hot }]}
+          >
+            <Image source={{ uri: f.image }} style={styles.pickImg} />
+            <Text style={styles.pickText}>{f.symbol}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Text style={styles.muted}>Mascots of Solana community meme coins · logos via CoinGecko</Text>
+    </View>
+  )
+}
+
 function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
   const last = c.lastMessage
   const preview = last
@@ -140,7 +177,7 @@ function Row({ c, onFight }: { c: Connection; onFight: () => void }) {
         style={styles.faceBtn}
       >
         <View style={styles.faceClip}>
-          <PeepFace wallet={c.player.wallet} size={50} />
+          <FighterFace wallet={c.player.wallet} fighterId={c.player.fighter} size={50} />
         </View>
         <Text style={styles.faceTag}>🥊</Text>
       </Pressable>
@@ -188,6 +225,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pick: { alignItems: 'center', gap: 4, padding: 4, borderRadius: 14, borderWidth: 3, borderColor: 'transparent' },
+  pickImg: { width: 52, height: 52, borderRadius: 26 },
+  pickText: { color: theme.text, fontSize: 12, fontWeight: '800' },
   faceClip: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden' },
   faceTag: { position: 'absolute', right: -6, bottom: -6, fontSize: 18 },
   name: { color: theme.text, fontSize: 17, fontWeight: '800' },

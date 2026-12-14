@@ -14,7 +14,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { theme } from '@/constants/theme'
-import { Mood, PeepFace } from '@/components/peep-face'
+import { Mood } from '@/components/peep-face'
+import { FighterFace } from '@/features/punch/fighter-face'
 import { Burst, Pop, useShake } from '@/features/duel/fight'
 import { PunchFight, punchChallenge, punchCurrent, punchProgress } from '@/features/punch/punch-api'
 import { useSession } from '@/features/session/session-provider'
@@ -220,7 +221,7 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
       <View style={styles.hud}>
         <Animated.View style={[styles.side, youShake.style]}>
           <View style={[styles.avatar, { borderColor: theme.accent }]}>
-            <PeepFace wallet={myWallet} size={52} mood={myMood} />
+            <FighterFace wallet={myWallet} fighterId={f.myFighter} size={52} mood={myMood} />
           </View>
           <Text style={styles.name}>YOU</Text>
           <HpBar hp={youHp} color={theme.accent} />
@@ -231,7 +232,7 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
         </View>
         <View style={styles.side}>
           <View style={[styles.avatar, { borderColor: theme.hot }]}>
-            <PeepFace wallet={f.opponent.wallet} size={52} mood={themMood} />
+            <FighterFace wallet={f.opponent.wallet} fighterId={f.opponent.fighter} size={52} mood={themMood} />
           </View>
           <Text style={styles.name} numberOfLines={1}>
             {oppName}
@@ -244,7 +245,12 @@ function Ring({ initial, myWallet, connectionId }: { initial: PunchFight; myWall
       <View style={styles.arena}>
         <View style={styles.floor} />
         <Animated.View style={themShake.style}>
-          <Fighter wallet={f.opponent.wallet} state={phase === 'live' ? (beat?.k ?? 'idle') : 'idle'} mood={themMood} />
+          <Fighter
+            wallet={f.opponent.wallet}
+            fighterId={f.opponent.fighter}
+            state={phase === 'live' ? (beat?.k ?? 'idle') : 'idle'}
+            mood={themMood}
+          />
         </Animated.View>
         {fx?.on === 'you' ? (
           <View style={styles.burstYou}>
@@ -372,7 +378,17 @@ function Result({
 }
 
 /** The opponent: their face on a boxer's body. Leans back on a wind-up, drops the guard on an opening. */
-function Fighter({ wallet, state, mood }: { wallet: string; state: 'idle' | 'w' | 'o'; mood: Mood }) {
+function Fighter({
+  wallet,
+  fighterId,
+  state,
+  mood,
+}: {
+  wallet: string
+  fighterId: string | null
+  state: 'idle' | 'w' | 'o'
+  mood: Mood
+}) {
   const bob = useSharedValue(0)
   const lean = useSharedValue(0)
   useEffect(() => {
@@ -398,7 +414,7 @@ function Fighter({ wallet, state, mood }: { wallet: string; state: 'idle' | 'w' 
           state === 'o' && { borderColor: theme.accent },
         ]}
       >
-        <PeepFace wallet={wallet} size={150} mood={mood} />
+        <FighterFace wallet={wallet} fighterId={fighterId} size={150} mood={mood} />
       </View>
       <View style={styles.torso}>
         <Text style={[styles.glovesOnBody, guard && { transform: [{ translateY: 48 }] }]}>

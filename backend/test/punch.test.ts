@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampCounts, decide, healths, makeScript, ROUND_MS } from '../src/punch'
+import { clampCounts, decide, fighterList, healths, makeScript, ROUND_MS } from '../src/punch'
 
 describe('punch-off', () => {
   it('makes the same script from the same seed, inside the round', () => {
@@ -24,5 +24,18 @@ describe('punch-off', () => {
     expect(decide(r)).toBe('a')
     expect(decide({ landed_a: 2, taken_a: 0, landed_b: 2, taken_b: 0 })).toBe('draw')
     expect(decide({ landed_a: 3, taken_a: 1, landed_b: 2, taken_b: 0 })).toBe('a') // same health, more landed
+  })
+})
+
+describe('fighters', () => {
+  it('keeps meme coins with a logo, up to the max', () => {
+    const m = [
+      { id: 'bonk', symbol: 'bonk', name: 'Bonk', image: 'https://x/bonk.png' },
+      { id: 'nologo', symbol: 'nl', name: 'No', image: null },
+      { id: 'missing', symbol: 'ms', name: 'Ms', image: 'https://x/missing_large.png' },
+      { id: 'dogwifcoin', symbol: 'wif', name: 'dogwifhat', image: 'https://x/wif.png' },
+    ]
+    expect(fighterList(m).map((f) => f.symbol)).toEqual(['BONK', 'WIF'])
+    expect(fighterList(m, 1)).toHaveLength(1)
   })
 })

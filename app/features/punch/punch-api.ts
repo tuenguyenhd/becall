@@ -15,7 +15,8 @@ export interface PunchFight {
   roundMs: number
   damage: number
   script: Beat[]
-  opponent: { wallet: string; handle: string | null }
+  opponent: { wallet: string; handle: string | null; fighter: string | null }
+  myFighter: string | null
   you: PunchSide
   them: PunchSide
   outcome: 'win' | 'loss' | 'draw' | null
@@ -34,3 +35,14 @@ export const punchProgress = (
   id: string,
   b: { landed: number; blocked: number; taken: number; final?: boolean },
 ) => api<PunchFight>(`/v1/punch/${id}/progress`, { token, body: b })
+
+export interface Fighter {
+  id: string
+  symbol: string
+  name: string
+  image: string
+}
+export const getFighters = (token: string) =>
+  api<{ fighters: Fighter[]; mine: string | null }>('/v1/punch/fighters', { token })
+export const chooseFighter = (token: string, id: string) =>
+  api<{ fighters: Fighter[]; mine: string | null }>('/v1/punch/fighter', { token, body: { id } })
