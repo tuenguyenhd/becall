@@ -1,0 +1,286 @@
+{
+  "voice": "af_heart",
+  "speed": 1.0,
+  "segments": [
+    {
+      "lines": [
+        "Every morning, BeCall asks me one thing.",
+        "Is this token going up, or down, by tomorrow?"
+      ],
+      "shots": [
+        {
+          "src": "clips/c2.mp4",
+          "start": 18,
+          "end": 30,
+          "zoom": [
+            0,
+            560,
+            1080,
+            1100
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        "I think down. So I hold. Two-x.",
+        "My wallet signs it, and now I'm on record."
+      ],
+      "shots": [
+        {
+          "src": "clips/c2.mp4",
+          "start": 30,
+          "end": 32.6,
+          "zoom": [
+            0,
+            1000,
+            1080,
+            700
+          ]
+        },
+        {
+          "src": "clips/c2.mp4",
+          "start": 32.6,
+          "end": 42.5,
+          "zoom": [
+            0,
+            150,
+            1080,
+            700
+          ]
+        }
+      ],
+      "label": "devnet · test wallet"
+    },
+    {
+      "lines": [
+        "Not a screenshot. A memo on Solana.",
+        "The day, my side, my confidence, and the price."
+      ],
+      "shots": [
+        {
+          "src": "clips/explorer-memo.png",
+          "dur": 2,
+          "zoom": [
+            0,
+            1000,
+            1080,
+            620
+          ]
+        },
+        {
+          "src": "clips/explorer-memo.png",
+          "dur": 3,
+          "zoom": [
+            400,
+            1330,
+            640,
+            200
+          ]
+        }
+      ],
+      "label": "Solana Explorer · devnet"
+    },
+    {
+      "lines": [
+        "I built this because everyone in crypto thinks they can call the market.",
+        "Nobody keeps score."
+      ],
+      "title": "BeCall",
+      "shots": [
+        {
+          "src": "clips/c2.mp4",
+          "start": 58,
+          "end": 72
+        }
+      ]
+    },
+    {
+      "lines": [
+        "You sign in with your wallet. No transaction, nothing to pay."
+      ],
+      "shots": [
+        {
+          "src": "clips/c1.mp4",
+          "start": 0.5,
+          "end": 13
+        }
+      ],
+      "label": "Android emulator · test wallet"
+    },
+    {
+      "lines": [
+        "Then five warm-up rounds, on real charts from CoinGecko.",
+        "I got two out of five. Humbling."
+      ],
+      "shots": [
+        {
+          "src": "clips/c1.mp4",
+          "start": 44,
+          "end": 58
+        },
+        {
+          "src": "clips/c1.mp4",
+          "start": 96,
+          "end": 100,
+          "zoom": [
+            0,
+            560,
+            1080,
+            700
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        "The daily token comes from CoinGecko's trending pools.",
+        "Liquidity, volume, top holders, right on the card."
+      ],
+      "shots": [
+        {
+          "src": "clips/token-card.png",
+          "dur": 5
+        }
+      ]
+    },
+    {
+      "lines": [
+        "Can't wait a day? Lightning calls settle in five minutes."
+      ],
+      "shots": [
+        {
+          "src": "clips/c3.mp4",
+          "start": 16,
+          "end": 32
+        }
+      ]
+    },
+    {
+      "lines": [
+        "Or duel someone for three minutes. Picks stay hidden until both are in.",
+        "If nobody's around, Gecko Bot plays you, and it's always labelled as a bot."
+      ],
+      "shots": [
+        {
+          "src": "clips/c9.mp4",
+          "start": 0,
+          "end": 18
+        },
+        {
+          "src": "clips/c10.mp4",
+          "start": 40,
+          "end": 50,
+          "zoom": [
+            0,
+            220,
+            1080,
+            860
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        "This one? SOL barely moved. A draw. Fair enough."
+      ],
+      "shots": [
+        {
+          "src": "clips/c10.mp4",
+          "start": 131.5,
+          "end": 135.5,
+          "zoom": [
+            0,
+            220,
+            1080,
+            1100
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        "I asked Gecko if BONK is safe to hold.",
+        "It pulled the holder data, and warned me about a copycat token with the same name."
+      ],
+      "shots": [
+        {
+          "src": "clips/gecko-bonk.png",
+          "dur": 3,
+          "zoom": [
+            0,
+            280,
+            1080,
+            900
+          ]
+        },
+        {
+          "src": "clips/gecko-bonk.png",
+          "dur": 4,
+          "zoom": [
+            0,
+            1000,
+            1080,
+            600
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        "Four missions a day keep you coming back."
+      ],
+      "shots": [
+        {
+          "src": "clips/c7.mp4",
+          "start": 2,
+          "end": 12
+        }
+      ]
+    },
+    {
+      "lines": [
+        "A weekly board, with its own tab for Seeker owners."
+      ],
+      "shots": [
+        {
+          "src": "clips/c11.mp4",
+          "start": 1,
+          "end": 11
+        }
+      ]
+    },
+    {
+      "lines": [
+        "And every call I've ever made, right or wrong."
+      ],
+      "shots": [
+        {
+          "src": "clips/c7.mp4",
+          "start": 36,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "lines": [
+        "It's live on devnet, and the code is on GitHub.",
+        "Make one call. Find out if you're actually any good."
+      ],
+      "end": true,
+      "shots": [
+        {
+          "src": "clips/c7.mp4",
+          "start": 2,
+          "end": 4
+        }
+      ],
+      "label": "Tested on an Android emulator · Seeker hardware next"
+    }
+  ],
+  "say": {
+    "BeCall": "Bee Call",
+    "Two-x": "two ex",
+    "devnet": "dev net"
+  }
+}
