@@ -27,7 +27,8 @@ const TABS: { id: Tab; label: string; icon: React.ComponentProps<typeof Material
   { id: 'me', label: 'Profile', icon: 'account-circle' },
 ]
 const WARMUP_SKIPPED = 'becall.warmup-skipped'
-const INTRO_SEEN = 'becall.intro-seen'
+const INTRO_SEEN = 'becall.intro-seen-v2'
+const WARMUP_GATE = false
 
 export default function Index() {
   const { profile, loading } = useSession()
@@ -63,7 +64,8 @@ export default function Index() {
       return <ActivityIndicator style={{ flex: 1 }} color={theme.accent} />
     if (!profile) return <ConnectScreen />
     if (!introSeen) return <IntroScreen onDone={closeIntro} />
-    if (!profile.warmupDone && !warmupSkipped)
+    // v2: no warm-up gate; one tap from the intro to PLAY NOW.
+    if (WARMUP_GATE && !profile.warmupDone && !warmupSkipped)
       return (
         <WarmupScreen
           onFinish={() => {

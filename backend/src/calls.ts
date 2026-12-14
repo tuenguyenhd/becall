@@ -96,6 +96,8 @@ export async function prepareCall(
       .first()
     if (done) throw new CallError(409, 'daily_done', "You already made today's call. Come back tomorrow.")
   } else {
+    // v2: Lightning is retired from the app; the API refuses it too, so nobody plays a hidden mode.
+    if (V2_RETIRED_LIGHTNING) throw new CallError(410, 'retired', 'Lightning calls are retired. Try a Quick round.')
     const n = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM calls WHERE wallet = ? AND prompt_id = ? AND horizon = '5m' AND committed = 1",
     )
@@ -143,6 +145,8 @@ function extractMessageSignature(memoBytes: Uint8Array, signed: Uint8Array): Uin
   return null
 }
 
+const V2_RETIRED_LIGHTNING = true
+
 export async function commitCall(
   env: Env,
   wallet: string,
@@ -189,12 +193,23 @@ export async function commitCall(
 
   // The start price is taken after the gap from commit time; the clock starts at that snapshot.
   const startSlot = fillSlotFor(nowSec())
+  // The limits are enforced here, in the same statement that commits: one Daily and one call per Big
+  // Move, 5 Lightning. Checking only at prepare let a player commit both Up and Down (audit 14 Dec).
   const updated = await env.DB.prepare(
     `UPDATE calls SET committed = 1, tx_signature = ?, msg_signature = ?, memo_verified = ?, start_slot = ?, settle_at = ?
-     WHERE id = ? AND committed = 0`,
+     WHERE id = ? AND committed = 0 AND (
+       (horizon IN ('24h', '1h') AND NOT EXISTS (SELECT 1 FROM calls c2 WHERE c2.wallet = calls.wallet AND c2.prompt_id = calls.prompt_id
+          AND c2.horizon = calls.horizon AND c2.committed = 1))
+       OR (horizon NOT IN ('24h', '1h') AND (SELECT COUNT(*) FROM calls c3 WHERE c3.wallet = calls.wallet AND c3.prompt_id = calls.prompt_id
+          AND c3.horizon = calls.horizon AND c3.committed = 1) < ?))`,
   )
-    .bind(txSignature, msgSignature, verified, startSlot, startSlot + HORIZON_SECONDS[call.horizon], call.id)
+    .bind(txSignature, msgSignature, verified, startSlot, startSlot + HORIZON_SECONDS[call.horizon], call.id, LIGHTNING_PER_DAY)
     .run()
+  if (!updated.meta.changes) {
+    const again = await getCallRow(env, call.id)
+    if (again && !again.committed)
+      throw new CallError(409, 'limit', call.horizon === '24h' ? "You already made today's call." : 'You already made this call.')
+  }
   if (updated.meta.changes) {
     const prompt = await env.DB.prepare('SELECT token_address FROM prompts WHERE id = ?').bind(call.prompt_id).first<{ token_address: string }>()
     if (prompt)

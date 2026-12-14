@@ -140,6 +140,16 @@ app.post('/v1/auth/verify', async (c) => {
 })
 
 // Everything under /v1 except auth and the prompt needs a session.
+// Public, no sign-in: a finished Trading Duel's order log, final prices and hash, for anyone to recompute.
+app.get('/public/trade/:id', async (c) => {
+  try {
+    return c.json(await trade.publicLog(c.env, c.req.param('id')))
+  } catch (e) {
+    if (e instanceof trade.TradeError) return c.json({ error: 'trade', message: e.message }, e.status as 404)
+    throw e
+  }
+})
+
 app.use('/v1/*', async (c, next) => {
   const path = c.req.path
   if (path.startsWith('/v1/auth/') || path === '/v1/prompt/today') return next()
@@ -278,16 +288,13 @@ const duelRoute = async (c: { json: (b: unknown, s?: number) => Response }, f: (
 }
 app.get('/v1/duel/tokens', async (c) => c.json({ tokens: await duel.getDuelList(c.env), attribution: ATTRIBUTION }))
 app.get('/v1/duel/status', (c) => duelRoute(c, () => duel.status(c.env, c.get('wallet'), (p) => c.executionCtx.waitUntil(p))))
-app.post('/v1/duel/ready', async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { token?: unknown }
-  return duelRoute(c, () => duel.ready(c.env, c.get('wallet'), body.token))
-})
+// v2: the v1 Quick Duel read live prices at pick and settle time, outside the snapshot oracle and its
+// 60 s gap (audit 14 Dec). It is retired: nothing new can start; old duels still show and settle.
+const retired = (c: JsonCtx) => c.json({ error: 'retired', message: 'Quick Duel is retired. Play a Trading Duel.' }, 410)
+app.post('/v1/duel/ready', (c) => retired(c))
 app.post('/v1/duel/leave', (c) => duelRoute(c, () => duel.leave(c.env, c.get('wallet'))))
-app.post('/v1/duel/bot', (c) => duelRoute(c, () => duel.duelBot(c.env, c.get('wallet'))))
-app.post('/v1/duel/pick', async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { side?: unknown; confidence?: unknown }
-  return duelRoute(c, () => duel.pick(c.env, c.get('wallet'), body.side, body.confidence, (p) => c.executionCtx.waitUntil(p)))
-})
+app.post('/v1/duel/bot', (c) => retired(c))
+app.post('/v1/duel/pick', (c) => retired(c))
 
 // ---------- v2: coins, Trading Duel, Prediction Challenge ----------
 
@@ -372,7 +379,7 @@ app.post('/v1/connections/:id/text', async (c) => {
   return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b.allow))
 })
 app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
-app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'trade')))
 app.post('/v1/connections/:id/trade', async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { coin?: unknown }
   const coin = typeof b.coin === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(b.coin) ? b.coin : 'any'

@@ -6,7 +6,7 @@ import { isStale, isValidSnapshot, latestPrice, priceFor, PriceLookup, SLOT, slo
 
 export const SOL = 'So11111111111111111111111111111111111111112'
 export const SOL_IMAGE = 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png'
-export const MAX_ACTIVE = 40
+export const MAX_ACTIVE = 60
 const MULTI_CHUNK = 30
 export const LOW_CAP = 10_000_000
 
@@ -67,6 +67,18 @@ export async function getAssets(env: Env, addresses: string[]): Promise<Asset[]>
   return rows.results.map(toAsset)
 }
 
+/**
+ * Can the oracle take these assets on? New duels are refused rather than starving live ones: the
+ * snapshot takes the soonest-ending watches first, so a full set would otherwise drop prices that
+ * a match is waiting on (audit 14 Dec).
+ */
+export async function hasRoom(env: Env, addresses: string[], now = nowSec()) {
+  const r = await env.DB.prepare('SELECT address FROM oracle_watch WHERE until >= ?').bind(now).all<{ address: string }>()
+  const have = new Set(r.results.map((x) => x.address))
+  const added = addresses.filter((a) => !have.has(a)).length
+  return have.size + added <= MAX_ACTIVE - 1
+}
+
 /** Keep pricing an asset every slot until `until`. */
 export async function watch(env: Env, addresses: string[], until: number) {
   if (!addresses.length) return
@@ -84,7 +96,7 @@ export async function takeSnapshot(env: Env, now = nowSec()) {
   const slot = slotOf(now)
   const watched = await env.DB.prepare(
     `SELECT a.* FROM oracle_assets a JOIN oracle_watch w ON w.address = a.address
-     WHERE w.until >= ? ORDER BY w.until DESC LIMIT ?`,
+     WHERE w.until >= ? ORDER BY w.until ASC LIMIT ?`,
   )
     .bind(now, MAX_ACTIVE)
     .all<AssetRow>()
@@ -105,6 +117,7 @@ export async function takeSnapshot(env: Env, now = nowSec()) {
     }
   }
   const fetchedAt = nowSec()
+  const pro = cg.cgSource(env) === 'pro'
   const prevs = await env.DB.prepare(
     `SELECT address, price FROM price_snapshots s
      WHERE valid = 1 AND slot = (SELECT MAX(slot) FROM price_snapshots WHERE address = s.address AND valid = 1 AND slot < ?)
@@ -124,7 +137,8 @@ export async function takeSnapshot(env: Env, now = nowSec()) {
       const p = byPool.get(a.pool)
       const price = p ? cg.priceInPool(a.address, p) : null
       const liquidity = p ? (cg.num(p.attributes.reserve_in_usd) ?? a.liquidity) : a.liquidity
-      const valid = isValidSnapshot({
+      // Only the Pro API is fresh enough for the 60 s gap; the public API caches about a minute.
+      const valid = pro && isValidSnapshot({
         slot,
         fetchedAt,
         price,
