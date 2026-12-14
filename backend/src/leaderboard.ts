@@ -45,8 +45,9 @@ export async function leaderboard(env: Env, wallet: string, scope: Scope) {
     scope,
     weekStart: since,
     weekEnds: since + 7 * 86400,
-    rows: results.map((r, i) => ({
-      rank: i + 1,
+    // Equal scores share a rank (1, 1, 3), the same rule as the "You: #n" line.
+    rows: results.map((r) => ({
+      rank: results.findIndex((x) => x.score === r.score) + 1,
       wallet: r.wallet,
       handle: r.handle,
       verifiedSeeker: r.verified_seeker === 1,
