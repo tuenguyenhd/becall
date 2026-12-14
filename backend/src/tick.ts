@@ -2,6 +2,7 @@
 import { Env, nowSec } from './env'
 import { takeSnapshot } from './oracle'
 import { predictTick } from './predict'
+import { warm as warmGames } from './games'
 import { settleGapCalls } from './settle'
 import { tradeTick } from './trade'
 
@@ -12,6 +13,7 @@ export async function tick(env: Env) {
     ['trade', () => tradeTick(env, now)],
     ['predict', () => predictTick(env, now)],
     ['calls', () => settleGapCalls(env, now)],
+    ['games', () => warmGames(env)],
   ]
   for (const [name, run] of jobs) await run().catch((e) => console.warn(`tick ${name} failed`, e))
 }

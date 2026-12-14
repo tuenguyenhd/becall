@@ -71,11 +71,12 @@ export interface CoinCheck {
   trades1h: number | null
   priceUsd: number | null
   change24h: number | null
+  facts?: CoinFacts
 }
 
 /** Check a coin against B2.1. Cached 10 minutes. */
 export function checkCoin(env: Env, address: string): Promise<CoinCheck> {
-  return cg.remember(env, `coin-check:v1:${address}`, CHECK_TTL, async () => {
+  return cg.remember(env, `coin-check:v2:${address}`, CHECK_TTL, async () => {
     const [tok, info, poolId] = await Promise.all([
       cg.token(env, address),
       cg.tokenInfo(env, address).catch(() => null),
@@ -115,6 +116,7 @@ export function checkCoin(env: Env, address: string): Promise<CoinCheck> {
       trades1h: facts.trades1h,
       priceUsd: p ? cg.priceInPool(address, p) : cg.num(a.price_usd),
       change24h: null,
+      facts,
     }
   })
 }

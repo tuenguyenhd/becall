@@ -212,3 +212,32 @@ CREATE TABLE IF NOT EXISTS prediction_entries (
   PRIMARY KEY (round_id, wallet)
 );
 CREATE INDEX IF NOT EXISTS prediction_entries_wallet ON prediction_entries (wallet, submitted_at);
+
+-- ---------- Party games (games.ts) ----------
+CREATE TABLE IF NOT EXISTS game_sets (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,                              -- ticker, higher, chart, rug
+  questions TEXT NOT NULL,                         -- JSON with answers; never sent whole
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS game_plays (
+  id TEXT PRIMARY KEY,
+  set_id TEXT NOT NULL,
+  wallet TEXT NOT NULL,
+  mode TEXT NOT NULL,                              -- solo, reply (a friend's challenge)
+  step INTEGER NOT NULL DEFAULT 0,
+  issued_at INTEGER,                               -- ms, when the current question was sent
+  score INTEGER NOT NULL DEFAULT 0,
+  correct INTEGER NOT NULL DEFAULT 0,
+  answers TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL,                            -- playing, done
+  exp INTEGER,
+  challenge_to TEXT, challenged_at INTEGER,        -- sent on to a connection after the round
+  reply_to TEXT,                                   -- the challenge this play answers
+  created_at INTEGER NOT NULL,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS game_plays_wallet ON game_plays (wallet, finished_at);
+CREATE INDEX IF NOT EXISTS game_plays_to ON game_plays (challenge_to, challenged_at);
+CREATE INDEX IF NOT EXISTS game_plays_reply ON game_plays (reply_to);

@@ -29,6 +29,7 @@ import * as social from './social'
 import { botFillAndRecheck, CallError, CallRow, commitCall, describeCall, getCallRow, prepareCall } from './calls'
 import { ICON_PNG_BASE64 } from './icon'
 import * as punch from './punch'
+import * as games from './games'
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
@@ -220,7 +221,7 @@ app.post('/v1/warmup/answer', async (c) => {
 
 app.get('/v1/leaderboard', async (c) => {
   const q = c.req.query('scope')
-  const scope = (['week', 'trading', 'prediction', 'verified', 'all'] as const).find((s) => s === q) ?? 'week'
+  const scope = (['week', 'trading', 'prediction', 'social', 'verified', 'all'] as const).find((s) => s === q) ?? 'week'
   return c.json(await leaderboard(c.env, c.get('wallet'), scope))
 })
 
@@ -396,6 +397,31 @@ app.post('/v1/connections/:id/trade', async (c) => {
 app.post('/v1/connections/:id/punch', (c) =>
   socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'punch')),
 )
+// ---------- Party games: CoinGecko quizzes, solo or against a friend ----------
+const gameRoute = async (c: JsonCtx, f: () => Promise<unknown>) => {
+  try {
+    return c.json(await f())
+  } catch (e) {
+    if (e instanceof games.GameError) return c.json({ error: 'game', message: e.message }, e.status)
+    throw e
+  }
+}
+app.get('/v1/games', (c) => gameRoute(c, () => games.hub(c.env, c.get('wallet'))))
+app.post('/v1/games', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { kind?: unknown }
+  return gameRoute(c, () => games.start(c.env, c.get('wallet'), b.kind))
+})
+app.get('/v1/games/:id', (c) => gameRoute(c, () => games.view(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/games/:id/next', (c) => gameRoute(c, () => games.next(c.env, c.get('wallet'), c.req.param('id'))))
+app.post('/v1/games/:id/answer', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { choice?: unknown }
+  return gameRoute(c, () => games.answer(c.env, c.get('wallet'), c.req.param('id'), b.choice))
+})
+app.post('/v1/games/:id/challenge', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { connectionId?: unknown }
+  return gameRoute(c, () => games.challenge(c.env, c.get('wallet'), c.req.param('id'), b.connectionId))
+})
+app.post('/v1/games/:id/accept', (c) => gameRoute(c, () => games.accept(c.env, c.get('wallet'), c.req.param('id'))))
 app.get('/v1/punch/fighters', (c) => socialRoute(c, () => punch.fightersView(c.env, c.get('wallet'))))
 app.post('/v1/punch/fighter', async (c) => {
   const b = await body(c)

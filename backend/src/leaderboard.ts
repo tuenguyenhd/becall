@@ -1,5 +1,6 @@
 import { Env, nowSec } from './env'
 import { levelOf } from './users'
+import { gamesExpSql } from './games'
 
 /** Monday 00:00 UTC of the current week. */
 export function weekStart(now = nowSec()) {
@@ -10,7 +11,7 @@ export function weekStart(now = nowSec()) {
 
 type Row = { wallet: string; handle: string | null; verified_seeker: number; exp: number; score: number }
 
-export type Scope = 'week' | 'trading' | 'prediction' | 'verified' | 'all'
+export type Scope = 'week' | 'trading' | 'prediction' | 'social' | 'verified' | 'all'
 
 /** EXP earned in each mode since `since` (plan v2 B8). Warm-up practice EXP never ranks anyone. */
 const callsExp = (since: number) =>
@@ -29,7 +30,9 @@ export async function leaderboard(env: Env, wallet: string, scope: Scope) {
       ? tradeExp(from)
       : scope === 'prediction'
         ? `(${callsExp(from)} + ${roundsExp(from)})`
-        : `(${callsExp(from)} + ${tradeExp(from)} + ${roundsExp(from)})`
+        : scope === 'social'
+          ? gamesExpSql(from)
+          : `(${callsExp(from)} + ${tradeExp(from)} + ${roundsExp(from)} + ${gamesExpSql(from)})`
   const where = scope === 'verified' ? 'WHERE u.verified_seeker = 1' : ''
   const { results } = await env.DB.prepare(
     `SELECT * FROM (SELECT u.wallet, u.handle, u.verified_seeker, u.exp, ${scoreSql} AS score FROM users u ${where})
