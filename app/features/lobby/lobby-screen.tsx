@@ -260,7 +260,7 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           testID="lobby-games"
           icon={<Text style={{ fontSize: 22 }}>🎮</Text>}
           title="Party games"
-          line="Guess the Ticker · Higher or Lower · Rug or Rich"
+          line="4 quick CoinGecko quiz games"
           status={
             games.data?.inbox.length
               ? `${games.data.inbox[0].from.name} challenged you`

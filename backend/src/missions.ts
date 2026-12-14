@@ -30,14 +30,14 @@ export async function missions(env: Env, wallet: string) {
       wallet,
       start,
     )) +
-    (await one('SELECT COUNT(*) AS n FROM punch_matches WHERE (wallet_a = ? OR wallet_b = ?) AND winner IS NOT NULL AND start_at >= ?', wallet, wallet, start * 1000))
+    (await one("SELECT COUNT(*) AS n FROM game_plays WHERE wallet = ? AND status = 'done' AND finished_at >= ?", wallet, start))
   return {
     day: utcDay(),
     missions: [
       { id: 'duel', title: 'Finish a Trading Duel', progress: Math.min(duels, 1), goal: 1 },
       { id: 'predict', title: 'Make 3 predictions', progress: Math.min(predictions, 3), goal: 3 },
       { id: 'win', title: 'Win a match or a round', progress: Math.min(wins, 1), goal: 1 },
-      { id: 'social', title: 'Connect with a player or play a Punch-off', progress: Math.min(social, 1), goal: 1 },
+      { id: 'social', title: 'Connect with a player or play a party game', progress: Math.min(social, 1), goal: 1 },
     ],
   }
 }

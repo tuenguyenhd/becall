@@ -176,7 +176,7 @@ function Row({
         hitSlop={6}
         style={[styles.tradeBtn, sent && { opacity: 0.5 }]}
       >
-        <Text style={styles.tradeText}>{sent ? 'SENT' : '📈'}</Text>
+        <Text style={styles.tradeText}>{sent ? 'SENT' : '📈 TRADE'}</Text>
       </Pressable>
       {c.unread > 0 ? (
         <View style={styles.badge}>
