@@ -8,3 +8,5 @@ node_modules/
 *.jks
 *.keystore
 .DS_Store
+demo/clips/
+demo/out/

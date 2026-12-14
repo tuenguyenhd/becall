@@ -1,0 +1,389 @@
+{
+  "title": "BeCall demo",
+  "output": "becall-demo.mp4",
+  "theme": {
+    "bg": "#0f1115",
+    "bg2": "#171b22",
+    "accent": "#c6f432",
+    "accent2": "#38bdf8"
+  },
+  "scenes": [
+    {
+      "type": "statement",
+      "text": "Everyone thinks they can call the market. Nobody keeps score.",
+      "sub": "BeCall keeps score, before you risk real money.",
+      "duration": 5
+    },
+    {
+      "type": "diagram",
+      "heading": "How people find out today",
+      "caption": "Today you find out how good your calls are by losing money. BeCall shows you first, for free.",
+      "step_seconds": 3,
+      "steps": [
+        {
+          "rows": [
+            {
+              "label": "Today",
+              "nodes": [
+                {
+                  "text": "Hot take on X",
+                  "style": "normal"
+                },
+                {
+                  "text": "No record kept",
+                  "style": "bad"
+                },
+                {
+                  "text": "Real money lost",
+                  "style": "bad"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rows": [
+            {
+              "label": "Today",
+              "nodes": [
+                {
+                  "text": "Hot take on X",
+                  "style": "faded"
+                },
+                {
+                  "text": "No record kept",
+                  "style": "faded"
+                },
+                {
+                  "text": "Real money lost",
+                  "style": "faded"
+                }
+              ]
+            },
+            {
+              "label": "BeCall",
+              "nodes": [
+                {
+                  "text": "Call Up or Down",
+                  "style": "accent"
+                },
+                {
+                  "text": "Signed on Solana",
+                  "style": "accent"
+                },
+                {
+                  "text": "Real price settles it",
+                  "style": "accent"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rows": [
+            {
+              "label": "Today",
+              "nodes": [
+                {
+                  "text": "Hot take on X",
+                  "style": "faded"
+                },
+                {
+                  "text": "No record kept",
+                  "style": "faded"
+                },
+                {
+                  "text": "Real money lost",
+                  "style": "faded"
+                }
+              ]
+            },
+            {
+              "label": "BeCall",
+              "nodes": [
+                {
+                  "text": "Call Up or Down",
+                  "style": "accent"
+                },
+                {
+                  "text": "Signed on Solana",
+                  "style": "accent"
+                },
+                {
+                  "text": "Real price settles it",
+                  "style": "accent"
+                }
+              ]
+            },
+            {
+              "label": "You learn",
+              "nodes": [
+                {
+                  "text": "Your accuracy",
+                  "style": "good"
+                },
+                {
+                  "text": "You vs the crowd",
+                  "style": "good"
+                },
+                {
+                  "text": "No money at stake",
+                  "style": "good"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "clip",
+      "src": "clips/c1.mp4",
+      "start": 0,
+      "end": 13,
+      "speed": 1.5,
+      "shot": "Sign in with Solana",
+      "caption": "Sign in with Solana through Mobile Wallet Adapter: one approval, no transaction, nothing to pay",
+      "badge": "Android emulator · test wallet · 1.5× speed"
+    },
+    {
+      "type": "clip",
+      "src": "clips/c1.mp4",
+      "start": 29.8,
+      "end": 31.8,
+      "shot": "Intro: four ways to play",
+      "caption": "A four-page intro explains the modes before you play",
+      "badge": "Android emulator"
+    },
+    {
+      "type": "clip",
+      "src": "clips/c1.mp4",
+      "start": 44,
+      "end": 58,
+      "shot": "Warm-up round",
+      "caption": "Warm-up: call five real past moves from CoinGecko price history",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c1.mp4",
+      "start": 80,
+      "end": 100,
+      "shot": "Warm-up done",
+      "caption": "See what happened, earn EXP, then go to today's real call",
+      "badge": "4× speed",
+      "speed": 4
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 0,
+      "end": 10,
+      "shot": "Home lobby",
+      "caption": "Home is a game lobby: today's call first, then daily missions and the modes",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/token-card.png",
+      "duration": 4,
+      "shot": "Token card",
+      "caption": "Today's token, with live CoinGecko on-chain data and attribution on every screen",
+      "badge": "LIVE"
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 18,
+      "end": 33,
+      "shot": "Daily call: hold for confidence",
+      "caption": "Hold longer for 2× or 3× confidence, then release to call",
+      "badge": "1.5× speed",
+      "speed": 1.5
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 33,
+      "end": 42,
+      "shot": "Wallet signs the call",
+      "caption": "Your wallet signs the call as a Solana memo, before anyone knows the result",
+      "badge": "devnet · test wallet",
+      "speed": 1.5
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 42,
+      "end": 58,
+      "shot": "Sent to devnet",
+      "caption": "Sent to Solana devnet",
+      "badge": "devnet · 8× speed",
+      "speed": 8
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 58,
+      "end": 72,
+      "shot": "Call locked",
+      "caption": "Locked in: the crowd split so far. A player on the other side is matched, or Gecko Bot after 10 minutes",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c2.mp4",
+      "start": 76,
+      "end": 100,
+      "shot": "Explorer",
+      "caption": "Anyone can check the call in Solana Explorer",
+      "badge": "devnet · LIVE · 6× speed",
+      "speed": 6
+    },
+    {
+      "type": "clip",
+      "src": "clips/explorer-memo.png",
+      "duration": 4,
+      "shot": "Explorer memo",
+      "caption": "The memo holds the day, side (D = Down), confidence 2× and price",
+      "badge": "devnet · LIVE"
+    },
+    {
+      "type": "clip",
+      "src": "clips/c3.mp4",
+      "start": 16,
+      "end": 32,
+      "shot": "Lightning call",
+      "caption": "Lightning: 5-minute calls with no wallet step, against Gecko Bot when no player is free",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c9.mp4",
+      "start": 0,
+      "end": 18,
+      "shot": "Quick Duel",
+      "caption": "Quick Duel: one opponent, 3 minutes, blind picks. Gecko Bot is always labelled as a bot",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c10.mp4",
+      "start": 40,
+      "end": 50,
+      "shot": "Duel live",
+      "caption": "The live SOL price moves the bar while the duel runs",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c10.mp4",
+      "start": 130,
+      "end": 136,
+      "shot": "Duel result",
+      "caption": "SOL moved under 0.05% in 3 minutes, so this one is a draw: no EXP either way",
+      "badge": "devnet · LIVE"
+    },
+    {
+      "type": "clip",
+      "src": "clips/gecko-bonk.png",
+      "duration": 8,
+      "shot": "Ask Gecko",
+      "caption": "Ask Gecko: answers from CoinGecko token data, including a copycat token warning. Information, not advice",
+      "badge": "LIVE"
+    },
+    {
+      "type": "clip",
+      "src": "clips/c7.mp4",
+      "start": 2,
+      "end": 12,
+      "shot": "Missions",
+      "caption": "Four daily missions, all done. New token and missions every day",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c7.mp4",
+      "start": 24,
+      "end": 32,
+      "shot": "Leaderboard",
+      "caption": "A weekly board, with a separate Seekers-only tab",
+      "badge": "2× speed",
+      "speed": 2
+    },
+    {
+      "type": "clip",
+      "src": "clips/c7.mp4",
+      "start": 36,
+      "end": 42,
+      "shot": "Profile",
+      "caption": "Your record: every call, its result, your streak and level",
+      "badge": "1.5× speed",
+      "speed": 1.5
+    },
+    {
+      "type": "cards",
+      "heading": "Why on a Seeker phone",
+      "caption": "Built from the Solana Mobile template. Seeker badge not shown: the emulator has no Seeker Genesis Token",
+      "duration": 12,
+      "cards": [
+        {
+          "title": "Wallet in the phone",
+          "body": "Sign-in and every daily call go through Mobile Wallet Adapter or Seeker Connect."
+        },
+        {
+          "title": "Seeker owners verified",
+          "body": "Seeker Genesis Token checked on mainnet at sign-in: badge and a Seekers-only board."
+        },
+        {
+          "title": "A daily phone habit",
+          "body": "A notification when the call opens, a hold gesture with haptics, a 2-minute on-time bonus."
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "heading": "Where it stands",
+      "duration": 10,
+      "items": [
+        {
+          "text": "Live on Solana devnet, APK installs on any Android phone",
+          "done": true
+        },
+        {
+          "text": "CoinGecko data through our backend: no API key in the app",
+          "done": true
+        },
+        {
+          "text": "105 automated tests (46 backend, 59 app)",
+          "done": true
+        },
+        {
+          "text": "Tested on emulator; not yet on Seeker hardware",
+          "done": false
+        },
+        {
+          "text": "dApp Store listing and mainnet calls",
+          "done": false
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "name": "BeCall",
+      "tagline": "Find out if you are good at calling the market, before you risk real money.",
+      "links": [
+        "github.com/tuenguyenhd/becall",
+        "APK: github.com/tuenguyenhd/becall/releases"
+      ],
+      "duration": 5
+    }
+  ]
+}
