@@ -16,6 +16,7 @@ import {
 import { useSession } from '@/features/session/session-provider'
 import { GamesHub } from '@/features/games/games-hub'
 import { SocialPath } from '@/features/social/social-path'
+import { ShakeHero } from '@/features/meet/shake-hero'
 import { ellipsify } from '@/utils/ellipsify'
 import { formatError } from '@/utils/format-error'
 
@@ -77,6 +78,7 @@ export function FriendsScreen({ onDuel }: { onDuel: () => void }) {
       }
     >
       <Text style={styles.title}>Friends</Text>
+      <ShakeHero />
       <SocialPath list={list} verifiedSeeker={!!profile?.verifiedSeeker} />
       <GamesHub />
       {invites.map((i) => (

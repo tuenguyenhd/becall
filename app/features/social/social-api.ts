@@ -45,6 +45,8 @@ export interface Settings {
   whoCanConnect: 'matched' | 'nobody'
   rulesAgreed: boolean
   showLevel: boolean
+  /** Signed once: text with every connection who signed too */
+  openText?: boolean
 }
 export type ConnectState = 'none' | 'requested' | 'connected' | 'unavailable'
 

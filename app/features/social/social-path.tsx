@@ -8,8 +8,8 @@ import type { Connection } from '@/features/social/social-api'
  */
 export function SocialPath({ list, verifiedSeeker }: { list: Connection[]; verifiedSeeker: boolean }) {
   const raw = [
-    { k: 'Meet', d: 'Trading Duel a stranger', done: list.length > 0 },
-    { k: 'Connect', d: 'You both tap 🤝', done: list.length > 0 },
+    { k: 'Meet', d: 'Shake to meet, or duel a stranger', done: list.length > 0 },
+    { k: 'Connect', d: 'You both sign to connect', done: list.length > 0 },
     { k: 'Quick chat', d: 'GG, rematch? Safe phrases', done: list.some((c) => c.lastMessage) },
     { k: 'Text chat', d: 'Both sign with your wallets to unlock text', done: list.some((c) => c.text === 'on') },
     { k: 'Squad up', d: 'Rematches and party games', done: list.length >= 3 },

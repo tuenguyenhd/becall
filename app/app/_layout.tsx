@@ -17,6 +17,8 @@ export default function RootLayout() {
         />
         <Stack.Screen name="chat/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="game" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="meet" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="card" options={{ headerShown: false, animation: 'slide_from_right' }} />
       </Stack>
       <StatusBar style="light" />
     </AppProviders>

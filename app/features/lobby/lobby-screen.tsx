@@ -8,6 +8,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useGamesHub } from '@/features/games/games-hub'
 import { GeckoIcon } from '@/components/gecko-icon'
 import { InfoSheet } from '@/components/info-sheet'
+import { ShakeHero } from '@/features/meet/shake-hero'
 import { theme } from '@/constants/theme'
 import { getLive, getToday, Horizon, listCalls } from '@/features/call/call-api'
 import { useNow } from '@/features/call/home-screen'
@@ -209,13 +210,15 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
         </View>
       </Pressable>
 
+      <ShakeHero />
+
       {/* Prediction Challenge */}
       <View style={styles.grid}>
         <Tile
           testID="lobby-quick"
           icon={<Icon name="timer-sand" color={theme.up} />}
           title="Quick round"
-          line="SOL up or down, every 5 min"
+          line="SOL, SKR or any hot coin, every 5 min"
           status={quickStatus}
           onPress={() => tap({ tab: 'play', horizon: '24h' })}
         />
