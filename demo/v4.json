@@ -1,37 +1,298 @@
 {
-  "segments": [
-    {"ids": ["1"], "shots": [{"src": "clips/v3/rec2.mp4", "start": 0.5, "end": 4}], "label": "LG phone · release build · live duel"},
-    {"ids": ["2"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 24, "end": 29.5}]},
-    {"ids": ["3"], "shots": [{"src": "clips/v3/rec1.mp4", "start": 0.5, "end": 5}], "color": "#ff3d7f"},
-    {"ids": ["4"], "shots": [
-      {"src": "clips/v3/rec1.mp4", "start": 45, "end": 47.5},
-      {"src": "clips/v3/rec1.mp4", "start": 84, "end": 86.5}], "label": "AI Trader: Claude, same rules"},
-    {"ids": ["5"], "shots": [
-      {"src": "clips/v3/rec1.mp4", "start": 97, "end": 101},
-      {"src": "clips/v3/rec1.mp4", "start": 156, "end": 159, "zoom": [0, 1250, 1080, 1090]}], "color": "#ffd23f"},
-    {"ids": ["6"], "shots": [
-      {"src": "clips/v3/rec6.mp4", "start": 22, "end": 24.5, "zoom": [0, 900, 1080, 1000]},
-      {"src": "clips/v3/rec6.mp4", "start": 64, "end": 66.5, "zoom": [0, 1000, 1080, 750]}], "label": "Solana devnet", "color": "#ffd23f"},
-    {"ids": ["7"], "shots": [
-      {"src": "clips/v3/rec2.mp4", "start": 90, "end": 92},
-      {"src": "clips/v4/s_friends.mp4", "start": 26.5, "end": 29, "zoom": [0, 0, 1080, 1100]}], "color": "#36c2f2"},
-    {"ids": ["8"], "shots": [
-      {"src": "clips/v4/s_friends.mp4", "start": 2.5, "end": 6.5, "zoom": [0, 100, 1080, 1150]},
-      {"src": "clips/v4/s_friends.mp4", "start": 36.5, "end": 40}], "color": "#36c2f2"},
-    {"ids": ["9"], "shots": [{"src": "clips/v4/s_friends.mp4", "start": 12.5, "end": 17.5, "zoom": [0, 1400, 1080, 1100]}], "color": "#36c2f2"},
-    {"ids": ["10"], "shots": [
-      {"src": "clips/v4/s_friends.mp4", "start": 8, "end": 10},
-      {"src": "clips/v4/g_ticker.mp4", "start": 4.5, "end": 7},
-      {"src": "clips/v4/g_higher.mp4", "start": 14, "end": 17},
-      {"src": "clips/v4/g_chart.mp4", "start": 10, "end": 12.5}], "label": "Live CoinGecko data", "color": "#c6f432"},
-    {"ids": ["11"], "shots": [{"src": "clips/v4/g_rug.mp4", "start": 3, "end": 9}], "color": "#ff3d7f"},
-    {"ids": ["12"], "shots": [
-      {"src": "clips/v4/g_challenge.mp4", "start": 1.5, "end": 5},
-      {"src": "clips/v4/g_challenge.mp4", "start": 12.5, "end": 14.5}], "color": "#36c2f2"},
-    {"ids": ["13"], "shots": [
-      {"src": "clips/v4/s_board.mp4", "start": 3, "end": 5},
-      {"src": "clips/v4/s_board.mp4", "start": 17, "end": 20}], "label": "Test wallets", "color": "#36c2f2"},
-    {"ids": ["14"], "full": true, "shots": [{"src": "clips/v4/cards/mainnet.png", "dur": 8}]},
-    {"ids": ["15"], "full": true, "hold": 2.0, "shots": [{"src": "clips/v4/cards/end.png", "dur": 5.5}]}
-  ]
+ "segments": [
+  {
+   "ids": [
+    "1"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec2.mp4",
+     "start": 0.5,
+     "end": 4
+    }
+   ],
+   "label": "LG phone \u00b7 release build \u00b7 live duel"
+  },
+  {
+   "ids": [
+    "2"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 24,
+     "end": 29.5
+    }
+   ]
+  },
+  {
+   "ids": [
+    "3"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 0.5,
+     "end": 5
+    }
+   ],
+   "color": "#ff3d7f"
+  },
+  {
+   "ids": [
+    "4"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 45,
+     "end": 47.5
+    },
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 84,
+     "end": 86.5
+    }
+   ],
+   "label": "AI Trader: Claude, same rules"
+  },
+  {
+   "ids": [
+    "5"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 97,
+     "end": 101
+    },
+    {
+     "src": "clips/v3/rec1.mp4",
+     "start": 156,
+     "end": 159,
+     "zoom": [
+      0,
+      1250,
+      1080,
+      1090
+     ]
+    }
+   ],
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "6"
+   ],
+   "shots": [
+    {
+     "src": "clips/v3/rec6.mp4",
+     "start": 22,
+     "end": 24.5,
+     "zoom": [
+      0,
+      900,
+      1080,
+      1000
+     ]
+    },
+    {
+     "src": "clips/v3/rec6.mp4",
+     "start": 64,
+     "end": 66.5,
+     "zoom": [
+      0,
+      1000,
+      1080,
+      750
+     ]
+    }
+   ],
+   "label": "Solana devnet",
+   "color": "#ffd23f"
+  },
+  {
+   "ids": [
+    "7"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 26.5,
+     "end": 28.5,
+     "zoom": [
+      0,
+      0,
+      1080,
+      1100
+     ]
+    },
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 37,
+     "end": 39.5,
+     "zoom": [
+      0,
+      0,
+      1080,
+      1100
+     ]
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "8"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 2.5,
+     "end": 6.5,
+     "zoom": [
+      0,
+      100,
+      1080,
+      1150
+     ]
+    },
+    {
+     "src": "clips/v3/rec2.mp4",
+     "start": 90,
+     "end": 92.5
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "9"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 12.5,
+     "end": 17.5,
+     "zoom": [
+      0,
+      1400,
+      1080,
+      1100
+     ]
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "10"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 8,
+     "end": 10
+    },
+    {
+     "src": "clips/v4/g_ticker.mp4",
+     "start": 4.5,
+     "end": 7
+    },
+    {
+     "src": "clips/v4/g_higher.mp4",
+     "start": 14,
+     "end": 17
+    },
+    {
+     "src": "clips/v4/g_chart.mp4",
+     "start": 10,
+     "end": 12.5
+    }
+   ],
+   "label": "Live CoinGecko data",
+   "color": "#c6f432"
+  },
+  {
+   "ids": [
+    "11"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/g_rug.mp4",
+     "start": 3,
+     "end": 9
+    }
+   ],
+   "color": "#ff3d7f"
+  },
+  {
+   "ids": [
+    "12"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/g_challenge.mp4",
+     "start": 1.5,
+     "end": 5
+    },
+    {
+     "src": "clips/v4/g_challenge.mp4",
+     "start": 12.5,
+     "end": 14.5
+    }
+   ],
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "13"
+   ],
+   "shots": [
+    {
+     "src": "clips/v4/s_friends.mp4",
+     "start": 3,
+     "end": 5.5,
+     "zoom": [
+      0,
+      300,
+      1080,
+      950
+     ]
+    },
+    {
+     "src": "clips/v4/s_board.mp4",
+     "start": 17,
+     "end": 19.5
+    }
+   ],
+   "label": "Test wallets",
+   "color": "#36c2f2"
+  },
+  {
+   "ids": [
+    "14"
+   ],
+   "full": true,
+   "shots": [
+    {
+     "src": "clips/v4/cards/mainnet.png",
+     "dur": 8
+    }
+   ]
+  },
+  {
+   "ids": [
+    "15"
+   ],
+   "full": true,
+   "hold": 2.0,
+   "shots": [
+    {
+     "src": "clips/v4/cards/end.png",
+     "dur": 5.5
+    }
+   ]
+  }
+ ]
 }
