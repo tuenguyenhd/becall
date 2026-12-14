@@ -289,7 +289,7 @@ export function LobbyScreen({ go, onHelp }: { go: (t: LobbyTarget) => void; onHe
           testID="lobby-board"
           icon={<Icon name="trophy" color="#ffd23f" />}
           title="Leaderboard"
-          line="Overall · Trading · Prediction"
+          line="Overall · Trading · Party · Seekers"
           status={board.data?.you ? `You're #${board.data.you.rank} · ${board.data.you.score} EXP` : 'Play to rank'}
           onPress={() => tap({ tab: 'board' })}
         />

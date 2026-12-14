@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   brand: { color: theme.accent, fontSize: 28, fontWeight: '900' },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: {
-    flex: 1,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
