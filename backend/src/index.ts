@@ -385,8 +385,9 @@ app.post('/v1/connections/:id/messages', async (c) => {
 })
 app.post('/v1/connections/:id/text', async (c) => {
   const b = await body(c)
-  return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b.allow))
+  return socialRoute(c, () => social.setText(c.env, c.get('wallet'), c.req.param('id'), b))
 })
+app.get('/v1/connections/:id/text/consent', (c) => socialRoute(c, () => social.textConsent(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/clear', (c) => socialRoute(c, () => social.clearConversation(c.env, c.get('wallet'), c.req.param('id'))))
 app.post('/v1/connections/:id/challenge', (c) => socialRoute(c, () => social.challenge(c.env, c.get('wallet'), c.req.param('id'), 'trade')))
 app.post('/v1/connections/:id/trade', async (c) => {

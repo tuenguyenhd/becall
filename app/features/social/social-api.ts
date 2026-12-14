@@ -35,6 +35,8 @@ export interface Conversation {
   connected: boolean
   player: Player
   text: TextState
+  /** Both players signed the consent with their wallets; tx is the devnet memo that fingerprints both. */
+  textProof?: { signedBoth: boolean; tx: string | null }
   rulesAgreed: boolean
   messages: ChatMessage[]
 }
@@ -87,8 +89,11 @@ export const sendPhrase = (token: string, id: string, phraseId: string) =>
   api<Conversation>(`/v1/connections/${id}/messages`, { token, body: { phraseId } })
 export const sendText = (token: string, id: string, text: string) =>
   api<Conversation>(`/v1/connections/${id}/messages`, { token, body: { text } })
-export const setText = (token: string, id: string, allow: boolean) =>
-  api<Conversation>(`/v1/connections/${id}/text`, { token, body: { allow } })
+/** The consent text the wallet signs before asking for or allowing text chat. */
+export const getTextConsent = (token: string, id: string) =>
+  api<{ message: string; signedAt: number }>(`/v1/connections/${id}/text/consent`, { token })
+export const setText = (token: string, id: string, allow: boolean, signed?: { signedAt: number; signature: string }) =>
+  api<Conversation>(`/v1/connections/${id}/text`, { token, body: { allow, ...signed } })
 export const challenge = (token: string, id: string) =>
   api<{ ok: true }>(`/v1/connections/${id}/challenge`, { token, body: {} })
 /** Challenge a connected player to a Trading Duel (plan v2 B6). */

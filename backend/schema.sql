@@ -96,6 +96,8 @@ CREATE TABLE IF NOT EXISTS connections (
   a_requested_at INTEGER, b_requested_at INTEGER,
   status TEXT NOT NULL,                             -- pending, connected, ended, blocked
   text_a_at INTEGER, text_b_at INTEGER,             -- text consent; text works only when both are set
+  text_a_sig TEXT, text_b_sig TEXT,                 -- wallet-signed consent (base64 ed25519), see text-consent.ts
+  text_tx TEXT,                                     -- devnet memo fingerprinting both signatures
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
   UNIQUE (wallet_a, wallet_b)
 );

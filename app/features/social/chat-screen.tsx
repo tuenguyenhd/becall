@@ -1,10 +1,13 @@
+import { SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
+import { fromUint8Array } from 'js-base64'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ActionSheet, Sheet } from '@/components/action-sheet'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { theme } from '@/constants/theme'
 import { playerName } from '@/features/social/friends-screen'
 import {
@@ -16,6 +19,7 @@ import {
   Conversation,
   disconnect,
   getConversation,
+  getTextConsent,
   PHRASES,
   phraseText,
   reportMessage,
@@ -32,6 +36,7 @@ const MAX_TEXT = 200
 /** Chat with a connection: preset quick chat always; free text only when both players allowed it. */
 export function ChatScreen({ id }: { id: string }) {
   const { token } = useSession()
+  const wallet = useSeekerWallet()
   const qc = useQueryClient()
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [input, setInput] = useState('')
@@ -66,15 +71,27 @@ export function ChatScreen({ id }: { id: string }) {
     }
   }
 
+  // Text opens only when both players sign a consent with their wallet (Seed Vault on Seeker).
+  const signAndAllow = async () => {
+    const consent = await getTextConsent(token!, id)
+    if (!wallet.account) await wallet.connect()
+    try {
+      const signed = await wallet.signMessages(new TextEncoder().encode(consent.message))
+      return await setText(token!, id, true, { signedAt: consent.signedAt, signature: fromUint8Array(signed) })
+    } catch (e) {
+      if (e instanceof SeekerConnectError) throw new Error('Not signed. Text stays off until you sign.')
+      throw e
+    }
+  }
   const allowText = () => {
     if (!c?.rulesAgreed) return setShowRules(true)
-    void run(() => setText(token!, id, true))
+    void run(signAndAllow)
   }
   const agree = () =>
     void run(
       async () => {
         await saveSettings(token!, { agreeRules: true })
-        return setText(token!, id, true)
+        return signAndAllow()
       },
       () => setShowRules(false),
     )
@@ -236,10 +253,11 @@ export function ChatScreen({ id }: { id: string }) {
           </View>
         ) : c?.text === 'asked_me' ? (
           <View style={styles.ask}>
-            <Text style={styles.askText}>{playerName(c.player)} wants to text with you</Text>
+            <Text style={styles.askText}>{playerName(c.player)} signed to text with you</Text>
+            <Text style={styles.muted}>Sign with your wallet to agree. Your signature is the proof; turn text off any time.</Text>
             <View style={styles.row}>
               <Pressable testID="text-allow" onPress={allowText} style={[styles.primary, { flex: 1 }]}>
-                <Text style={styles.primaryText}>Allow</Text>
+                <Text style={styles.primaryText}>✍️ Sign to allow</Text>
               </Pressable>
               <Pressable
                 onPress={() => void run(() => setText(token!, id, false))}
@@ -272,6 +290,16 @@ export function ChatScreen({ id }: { id: string }) {
           ))}
         </ScrollView>
 
+        {c?.text === 'on' && c.textProof?.signedBoth ? (
+          <Pressable
+            disabled={!c.textProof.tx}
+            onPress={() => void Linking.openURL(`https://explorer.solana.com/tx/${c.textProof!.tx}?cluster=devnet`)}
+          >
+            <Text style={styles.proof}>
+              🔏 Both signed with their wallets{c.textProof.tx ? ' · proof on Solana devnet ↗' : ''}
+            </Text>
+          </Pressable>
+        ) : null}
         {c?.text === 'on' ? (
           <View style={styles.inputRow}>
             <TextInput
@@ -296,10 +324,10 @@ export function ChatScreen({ id }: { id: string }) {
             </Pressable>
           </View>
         ) : c?.text === 'waiting' ? (
-          <Text style={styles.status}>Text asked. Waiting for them to allow it. Quick chat works meanwhile.</Text>
+          <Text style={styles.status}>You signed. Waiting for them to sign too. Quick chat works meanwhile.</Text>
         ) : c?.text === 'off' ? (
           <Pressable testID="text-ask" onPress={allowText} style={styles.askButton}>
-            <Text style={styles.askButtonText}>✉️ Ask to text</Text>
+            <Text style={styles.askButtonText}>✍️ Sign to ask for text chat</Text>
           </Pressable>
         ) : null}
       </KeyboardAvoidingView>
@@ -378,6 +406,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.accent,
   },
+  proof: { color: theme.accent, fontSize: 12, fontWeight: '700', textAlign: 'center', paddingVertical: 4 },
   askText: { color: theme.text, fontWeight: '800', fontSize: 16, textAlign: 'center' },
   rules: {
     marginHorizontal: 12,

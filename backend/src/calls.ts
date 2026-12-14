@@ -134,7 +134,7 @@ export async function prepareCall(
 }
 
 /** MWA signMessages returns the signature, or the message with the signature appended. */
-function extractMessageSignature(memoBytes: Uint8Array, signed: Uint8Array): Uint8Array | null {
+export function extractMessageSignature(memoBytes: Uint8Array, signed: Uint8Array): Uint8Array | null {
   if (signed.length === 64) return signed
   if (signed.length === memoBytes.length + 64) {
     const head = signed.slice(0, memoBytes.length)
