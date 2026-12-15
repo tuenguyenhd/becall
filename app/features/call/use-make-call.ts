@@ -1,5 +1,6 @@
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
+import { untilWalletAnswers } from '@/features/meet/use-sign-text'
 import { useQueryClient } from '@tanstack/react-query'
 import { scheduleSettled } from '@/utils/notifications'
 import * as Haptics from 'expo-haptics'
@@ -36,15 +37,15 @@ export function useMakeCall() {
       // Lightning and Big move: no wallet step; the backend anchors the memo.
       view = await commitCall(token, { callId: prepared.callId })
     } else {
-      if (!wallet.account) await wallet.connect()
+      if (!wallet.account) await untilWalletAnswers(wallet.connect())
       try {
-        const txSignature = await wallet.sendTransactions([getAddMemoInstruction({ memo: prepared.memo })])
+        const txSignature = await untilWalletAnswers(wallet.sendTransactions([getAddMemoInstruction({ memo: prepared.memo })]))
         view = await commitCall(token, { callId: prepared.callId, txSignature })
       } catch (e) {
         if (e instanceof SeekerConnectError && USER_CANCELLED.has(e.code)) throw new CallCancelled('Call cancelled')
         if (!(e instanceof SeekerConnectError)) throw e
         // Sending failed (e.g. no SOL for fees): sign the memo as a message instead.
-        const signed = await wallet.signMessages(new TextEncoder().encode(prepared.memo))
+        const signed = await untilWalletAnswers(wallet.signMessages(new TextEncoder().encode(prepared.memo)))
         view = await commitCall(token, { callId: prepared.callId, msgSignature: fromUint8Array(signed) })
       }
     }
