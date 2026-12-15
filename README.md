@@ -9,6 +9,8 @@ BeCall is a social game for the Solana Seeker. You meet other players through ga
 - **Talk.** Safe quick chat at once. Text chat opens only when both players sign, per chat or once for everyone.
 - **Show off.** Spend EXP on headlines and badges for your card. Seeker and SKR holders unlock theirs free.
 
+**▶ [Watch the demo video (1:38)](https://youtu.be/_abx2oXIkgU)**: a Trading Duel against the AI Trader, Shake to meet, both players signing to connect, the card shop and signed text chat, recorded on an Android phone.
+
 No money is at stake: you play for EXP, levels, streaks and the weekly boards. Duel results and a fingerprint of every signed consent are posted as memos on Solana devnet.
 
 <p>
@@ -19,6 +21,8 @@ No money is at stake: you play for EXP, levels, streaks and the weekly boards. D
 </p>
 
 ## Try it
+
+Demo video: https://youtu.be/_abx2oXIkgU
 
 1. Download the APK from the [latest release](https://github.com/tuenguyenhd/becall/releases/latest) and install it on a Seeker, an Android phone or an emulator.
 2. Have a Solana wallet that supports Mobile Wallet Adapter (Seeker's built-in wallet, Phantom, Solflare, or [fakewallet](https://github.com/solana-mobile/mobile-wallet-adapter) on an emulator).
